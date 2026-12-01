@@ -179,7 +179,7 @@ export class DiskBrake {
           writers.some((file) => file.pid !== pid || file.sizeBytes < writer.sizeBytes)
         )
           continue;
-        const descriptor = writers.find(({ path }) => path === writer.path);
+        const descriptor = writers.find(({ path, program }) => path === writer.path && program);
         const check = descriptor && (await corroborate(descriptor, taskId, folders));
         if (!check || check.allocatedBytes < (writer.allocatedBytes ?? Infinity) || !current())
           continue;
