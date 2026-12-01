@@ -7,6 +7,7 @@ import {
   type LeftoversReport,
   leftoversKept,
   leftoversLine,
+  type ProgramOutcome,
   reportsAnything,
   type StopOutcome,
   type TaskStop,
@@ -53,7 +54,7 @@ export type LeftoverSweep = {
   holders?: HolderOptions;
   stopTimeMs?: number;
   graceMs?: number;
-  endDiskPauses?: () => Promise<void>;
+  endDiskPauses?: () => Promise<ProgramOutcome[]>;
 };
 
 /** Ends a program and every program under it on Windows, by force; `fallback` where taskkill cannot start. */
@@ -132,7 +133,7 @@ export function leftBehindHere(
 }
 
 export async function sweepLeftovers(input: LeftoverSweep): Promise<LeftoversReport> {
-  await input.endDiskPauses?.();
+  const paused = (await input.endDiskPauses?.()) ?? [];
   // A task carried on hands its stops and keeps to the task that goes on, and runs none.
   const handed = input.handTo
     ? handOverStops(input.taskFolder, input.handTo.folder)
@@ -185,21 +186,27 @@ export async function sweepLeftovers(input: LeftoverSweep): Promise<LeftoversRep
     input.holders,
   );
   if (reading.status !== "checked") {
-    const keptInFile = keepLeftovers(input.taskFolder, unfinished, []);
+    const keptInFile = keepLeftovers(input.taskFolder, unfinished, paused);
     return {
       stops,
-      programs: [],
+      programs: paused,
       holders: reading.status,
       ...handedTo,
       ...keepsReport,
       ...(keptInFile ? { keptInFile } : {}),
     };
   }
-  const programs = await Promise.all(
-    reading.holders.map((holder) =>
-      endHolder(holder, input.graceMs !== undefined ? { graceMs: input.graceMs } : {}),
-    ),
-  );
+  const checked = new Map(paused.map(({ pid, started }) => [pid, started]));
+  const programs = [
+    ...paused,
+    ...(await Promise.all(
+      reading.holders
+        .filter(({ pid, started }) => checked.get(pid) !== started)
+        .map((holder) =>
+          endHolder(holder, input.graceMs !== undefined ? { graceMs: input.graceMs } : {}),
+        ),
+    )),
+  ];
   // What it could not finish stays here, for a later look (docs/leftover-programs.md).
   const keptInFile = keepLeftovers(input.taskFolder, unfinished, programs);
   return {
@@ -255,7 +262,7 @@ export function placedLeftovers(
     return sweepLeftovers({
       taskFolder: folders.root,
       ...(timing.pauses
-        ? { endDiskPauses: () => timing.pauses?.end(task) ?? Promise.resolve() }
+        ? { endDiskPauses: () => timing.pauses?.end(task, timing.graceMs) ?? Promise.resolve([]) }
         : {}),
       folders: [folders.work, folders.temp],
       ...(keeps ? { keeps } : {}),
@@ -428,7 +435,10 @@ export class LeftoverPrograms {
     const report = await sweepLeftovers({
       taskFolder,
       ...(this.options.pauses
-        ? { endDiskPauses: () => this.options.pauses?.end(taskId) ?? Promise.resolve() }
+        ? {
+            endDiskPauses: () =>
+              this.options.pauses?.end(taskId, this.options.graceMs) ?? Promise.resolve([]),
+          }
         : {}),
       folders,
       ...(handTo ? { handTo } : {}),

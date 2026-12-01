@@ -1,7 +1,7 @@
 import { readdir, readFile, readlink, stat } from "node:fs/promises";
 import { basename, isAbsolute } from "node:path";
 import { hostPlatform } from "../platform";
-import { readLsof } from "./openFiles";
+import { procPids, readLsof } from "./openFiles";
 import type { ProcessReading } from "./processResources";
 
 export type DiskFile = {
@@ -11,6 +11,7 @@ export type DiskFile = {
   device: bigint;
   inode: bigint;
   sizeBytes: number;
+  allocatedBytes?: number;
   read: boolean;
   write: boolean;
 };
@@ -81,32 +82,45 @@ async function procFiles(
   const files: DiskFile[] = [];
   const uid = process.getuid?.();
   const until = performance.now() + 3_000;
-  for (const { pid, exited } of processes) {
+  const pids = requireComplete
+    ? await procPids()
+    : processes.filter(({ exited }) => !exited).map(({ pid }) => pid);
+  if (!pids || uid === undefined) return [];
+  const alongside = <T>(error: NodeJS.ErrnoException, fallback: T): T => {
+    if (requireComplete && error.code !== "ENOENT" && error.code !== "ESRCH") throw error;
+    return fallback;
+  };
+  for (const pid of pids) {
     if (performance.now() >= until) return requireComplete ? [] : files;
-    if (exited) continue;
     const base = `/proc/${pid}`;
     // As on the Mac, do not inspect another user's open names.
-    if ((await stat(base).catch(() => undefined))?.uid !== uid) continue;
-    const [executable, descriptors] = await Promise.all([
-      readlink(`${base}/exe`).catch(() => ""),
-      readdir(`${base}/fd`).catch(() => []),
-    ]);
-    // comm can hold a thread name rather than the executable that owns the file.
+    if ((await stat(base).catch((error) => alongside(error, undefined)))?.uid !== uid) continue;
+    const descriptors = await readdir(`${base}/fd`).catch((error) =>
+      alongside(error, [] as string[]),
+    );
+    if (!descriptors.length) continue;
+    const executable = await readlink(`${base}/exe`).catch((error) => alongside(error, ""));
+    // A process without a readable executable can still be a competing writer.
     const program = basename(executable.replace(/ \(deleted\)$/, ""));
-    if (!program) continue;
+    if (!program && !requireComplete) continue;
     for (const fd of descriptors) {
       if (performance.now() >= until) return requireComplete ? [] : files;
       const handle = `${base}/fd/${fd}`;
-      const meta = await stat(handle, { bigint: true }).catch(() => undefined);
+      const meta = await stat(handle, { bigint: true }).catch((error) =>
+        alongside(error, undefined),
+      );
       if (!meta?.isFile() || !Number.isSafeInteger(Number(meta.size))) continue;
       const [path, info] = await Promise.all([
-        readlink(handle).catch(() => ""),
-        readFile(`${base}/fdinfo/${fd}`, "utf8").catch(() => ""),
+        readlink(handle).catch((error) => alongside(error, "")),
+        readFile(`${base}/fdinfo/${fd}`, "utf8").catch((error) => alongside(error, "")),
       ]);
+      if (!info) continue;
       const flags = /^flags:\s+([0-7]+)$/m.exec(info)?.[1];
-      if (!isAbsolute(path) || !flags) continue;
+      if (requireComplete && !flags) return [];
+      if (!flags || (!requireComplete && !isAbsolute(path))) continue;
       const access = Number.parseInt(flags, 8) & 3;
       if (access === 3) continue;
+      const allocated = Number(meta.blocks * 512n);
       files.push({
         pid,
         program,
@@ -114,6 +128,7 @@ async function procFiles(
         device: meta.dev,
         inode: meta.ino,
         sizeBytes: Number(meta.size),
+        ...(Number.isSafeInteger(allocated) && allocated >= 0 ? { allocatedBytes: allocated } : {}),
         read: access !== 1,
         write: access !== 0,
       });
@@ -141,7 +156,7 @@ export async function readDiskOpenFiles(
         : [];
     }
     case "linux":
-      return procFiles(processes, requireComplete);
+      return procFiles(processes, requireComplete).catch(() => []);
     default:
       return [];
   }

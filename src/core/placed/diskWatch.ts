@@ -1,5 +1,4 @@
 import type { DiskReceipt, DiskResources } from "@shared/diskResources";
-import { DiskBrake } from "./diskBrake";
 import { DiskDiagnosis, type DiskProcessSource } from "./diskDiagnosis";
 import type { DiskTaskFolders } from "./diskFolders";
 import type { DiskPauses } from "./diskPauses";
@@ -26,7 +25,6 @@ export class DiskWatch {
   private mountedByDevice = new Map<bigint, string>();
   private readonly diagnosis = new DiskDiagnosis();
   private readonly reader: DiskVolumeReader;
-  private readonly brake?: DiskBrake;
   private readonly qualifying = new Map<
     string,
     {
@@ -40,30 +38,10 @@ export class DiskWatch {
 
   constructor(private readonly options: DiskWatchOptions) {
     this.reader = new DiskVolumeReader(options.discovery);
-    if (options.pauses)
-      this.brake = new DiskBrake({ pauses: options.pauses, tasks: options.tasks });
-  }
-
-  dispose(): void {
-    this.brake?.dispose();
   }
 
   space(tasks: readonly DiskTaskFolders[]): Promise<VolumeRead> {
-    return this.reader.read([
-      ...this.options.roots,
-      ...tasks.flatMap(({ taskId, root, temp, evidence, work }) => {
-        const path = (
-          path: string,
-          root: "task" | "temp" | "evidence" | "working-copy",
-        ): DiskPath => ({ path, location: { kind: "task-root", taskId, root } });
-        return [
-          path(root, "task"),
-          path(temp, "temp"),
-          path(evidence, "evidence"),
-          ...(work ? [path(work, "working-copy")] : []),
-        ];
-      }),
-    ]);
+    return this.reader.read(diskPaths(this.options.roots, tasks));
   }
 
   acknowledge({ through, volumes, pauses }: DiskReceipt): void {
@@ -165,7 +143,6 @@ export class DiskWatch {
     }
     this.mountedByDevice = mounted;
     this.diagnosis.sample(at, falling, tasks, processes);
-    void this.brake?.sample(at, space, processes);
     const paused = this.options.pauses?.observed();
     return {
       incomplete,
@@ -191,4 +168,25 @@ export class DiskWatch {
       }),
     };
   }
+}
+
+export function diskPaths(
+  roots: readonly DiskPath[],
+  tasks: readonly DiskTaskFolders[],
+): DiskPath[] {
+  return [
+    ...roots,
+    ...tasks.flatMap(({ taskId, root, temp, evidence, work }) => {
+      const path = (
+        path: string,
+        root: "task" | "temp" | "evidence" | "working-copy",
+      ): DiskPath => ({ path, location: { kind: "task-root", taskId, root } });
+      return [
+        path(root, "task"),
+        path(temp, "temp"),
+        path(evidence, "evidence"),
+        ...(work ? [path(work, "working-copy")] : []),
+      ];
+    }),
+  ];
 }

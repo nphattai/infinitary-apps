@@ -158,13 +158,15 @@ The warning itself neither stops a program nor deletes a file.
 Starting and placing work and the heavy-run line do not depend on disk readings.
 
 On a Mac or Linux, the computer checks open writers every 15 seconds while free space falls below the 10 GiB floor, even when a helper loses its link to the home.
-It pauses one attributable writer with `SIGSTOP` only when the same open file grows on every reading over at least two minutes and that writer alone would use the space left within 30 minutes.
+It pauses one attributable writer with `SIGSTOP` only when the same open file grows on every reading over at least two minutes and its allocated growth alone would use the space left within 30 minutes.
 An ambiguous inode, incomplete writer scan, steady tight disk, brief burst, unowned writer, app process or model client does not qualify.
-The file can be outside the owning task's folders; only a path relative to one of its own folders is sent home.
+The descriptor must match a file inside the owning task’s folders on the same mounted volume.
+Only the task-relative path is sent home.
 The local record keeps the birth stamp, process number, file and time.
 The home records one task and Activity line and sends one `:floor` wake, without the process number.
 The computer never continues a writer automatically, even when free space recovers.
 The owning crewmate can verify its identity and explicitly continue or end it in a local shell.
+After an explicit continuation, another pause needs a fresh two-minute window.
 An ordinary end request alone does not let a stopped process exit.
 Closing the task checks the birth again, asks the writer to end, then continues it so it can exit.
 The computer drops the pause record after the writer is gone and keeps the unsent notice until the home acknowledges it.

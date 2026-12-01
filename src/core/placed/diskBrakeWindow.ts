@@ -7,7 +7,7 @@ const DISK_BRAKE_WINDOW_MS = 2 * 60_000;
 const DISK_BRAKE_HORIZON_MS = 30 * 60_000;
 const DISK_BRAKE_SCAN_GAP_MS = 20_000;
 
-type Point = { at: number; bytes: number };
+type Point = { at: number; bytes: number; allocated: number };
 export type BrakeWriter = DiskFile & { taskId: string; started: string };
 type FileHistory = { writer: BrakeWriter; points: Point[] };
 
@@ -33,6 +33,11 @@ export class DiskBrakeWindow {
   private at = -Infinity;
 
   constructor(private readonly floorBytes = DISK_BRAKE_FLOOR_BYTES) {}
+
+  resetWriter(pid: number, started: string): void {
+    for (const [key, { writer }] of this.histories)
+      if (writer.pid === pid && writer.started === started) this.histories.delete(key);
+  }
 
   falling(at: number, volumes: readonly VolumeSpace[]): Map<bigint, VolumeSpace> {
     const fresh = unambiguousVolumes(volumes);
@@ -77,7 +82,14 @@ export class DiskBrakeWindow {
       const other = sole.get(key);
       if (other === null) continue;
       if (other && other.pid !== file.pid) sole.set(key, null);
-      else if (!other || other.sizeBytes < file.sizeBytes) sole.set(key, file);
+      else if (
+        !other ||
+        other.sizeBytes < file.sizeBytes ||
+        (other.sizeBytes === file.sizeBytes &&
+          other.allocatedBytes === undefined &&
+          file.allocatedBytes !== undefined)
+      )
+        sole.set(key, file);
     }
     for (const key of this.histories.keys()) if (!sole.get(key)) this.histories.delete(key);
     const candidates: BrakeWriter[] = [];
@@ -85,7 +97,8 @@ export class DiskBrakeWindow {
       if (!file) continue;
       const owner = eligible.get(file.pid);
       const volume = falling.get(file.device);
-      if (!owner || !volume) {
+      const allocated = file.allocatedBytes;
+      if (!owner || !volume || allocated === undefined) {
         this.histories.delete(key);
         continue;
       }
@@ -102,18 +115,15 @@ export class DiskBrakeWindow {
         file.sizeBytes > last.bytes
           ? previous.points
           : [];
-      points.push({ at, bytes: file.sizeBytes });
+      points.push({ at, bytes: file.sizeBytes, allocated });
       const cutoff = at - DISK_BRAKE_WINDOW_MS;
       while ((points[1]?.at ?? Infinity) <= cutoff) points.shift();
       this.histories.set(key, { writer, points });
       const [first, next] = points;
       if (!first || !next || first.at > cutoff) continue;
       const fraction = (cutoff - first.at) / (next.at - first.at);
-      const atCutoff = first.bytes + (next.bytes - first.bytes) * fraction;
-      if (
-        (file.sizeBytes - atCutoff) * DISK_BRAKE_HORIZON_MS >=
-        volume.freeBytes * DISK_BRAKE_WINDOW_MS
-      )
+      const atCutoff = first.allocated + (next.allocated - first.allocated) * fraction;
+      if ((allocated - atCutoff) * DISK_BRAKE_HORIZON_MS >= volume.freeBytes * DISK_BRAKE_WINDOW_MS)
         candidates.push(writer);
     }
     return candidates;

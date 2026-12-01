@@ -84,7 +84,6 @@ import { type LoadLine, workLoadLine } from "../placed/loadLine";
 import { answerPlacementFacts } from "../placed/placementFacts";
 import { readProcesses } from "../placed/processResources";
 import { ResourceSampler } from "../placed/resourceSampler";
-import { hostPlatform } from "../platform";
 import { CopyAccess } from "../standby/copyAccess";
 import { readStandbyState, StandbyKeeper } from "../standby/keeper";
 import { type StandbyLockHost, StandbyLockKeeper } from "../standby/lock";
@@ -534,9 +533,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   });
   // Dialing waits on unreferenced timers between attempts; this keeps the
   // process up while the home is out of reach.
-  const alive = setInterval(() => {
-    if (hostPlatform() !== "win32") void resources.readUnattendedDisk();
-  }, 5_000);
+  const alive = setInterval(() => {}, 1 << 30);
   let stopped = false;
   // A home on this Mac is dialed at loopback from now on, so a change of
   // this Mac's network address never strands it.

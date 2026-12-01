@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type DiskPause, diskPauseSchema } from "@shared/diskResources";
+import type { ProgramOutcome } from "@shared/leftoverPrograms";
 import { z } from "zod";
 import { hostPlatform } from "../platform";
 import { endHolder } from "./folderHolders";
-import type { ProcessReading } from "./processResources";
+import { type ProcessReading, readProcesses } from "./processResources";
 
 const savedPause = diskPauseSchema.extend({
   pid: z.number().int().min(2),
@@ -31,6 +32,7 @@ function linuxBoot(): string | undefined {
 export class DiskPauses {
   private readonly file: string;
   private readonly closing = new Set<string>();
+  private readonly preparing = new Set<string>();
   private readonly boot = linuxBoot();
   private state: SavedState | undefined;
 
@@ -70,7 +72,7 @@ export class DiskPauses {
   }
 
   needsReconcile(): boolean {
-    return this.state?.records.some(({ confirmed }) => !confirmed) ?? false;
+    return !!this.state?.records.length;
   }
 
   private sameBoot(record: SavedPause): boolean {
@@ -83,18 +85,27 @@ export class DiskPauses {
     const state = this.state;
     if (!rows || !state || !this.needsReconcile()) return;
     const pending = [...state.pending];
+    let changed = false;
+    const byPid = new Map(rows.map((row) => [row.pid, row]));
     const records = state.records.flatMap((record) => {
-      if (record.confirmed || this.closing.has(record.taskId)) return [record];
-      const row = rows.find(({ pid }) => pid === record.pid);
-      if (!this.sameBoot(record) || row?.started !== record.started || !row.stopped || row.exited)
+      if (this.closing.has(record.taskId) || this.preparing.has(record.id)) return [record];
+      const row = byPid.get(record.pid);
+      if (!this.sameBoot(record) || row?.started !== record.started || !row.stopped || row.exited) {
+        changed = true;
         return [];
+      }
+      if (record.confirmed) return [record];
+      changed = true;
       pending.push(diskPauseSchema.parse(record));
       return [{ ...record, confirmed: true }];
     });
-    this.save({ records, pending });
+    if (changed) this.save({ records, pending });
   }
 
-  pause(input: Omit<SavedPause, "id" | "at" | "confirmed" | "boot">): void {
+  async pause(
+    input: Omit<SavedPause, "id" | "at" | "confirmed" | "boot">,
+    verified: (pid: number, started: string) => Promise<boolean>,
+  ): Promise<boolean> {
     const state = this.state;
     if (
       !state ||
@@ -105,7 +116,7 @@ export class DiskPauses {
           pid === input.pid && started === input.started && boot === this.boot,
       )
     )
-      return;
+      return false;
     const candidate = savedPause.safeParse({
       ...input,
       boot: this.boot,
@@ -113,45 +124,82 @@ export class DiskPauses {
       at: Date.now(),
       confirmed: false,
     });
-    if (!candidate.success) return;
+    if (!candidate.success) return false;
     const record = candidate.data;
-    if (!this.save({ ...state, records: [...state.records, record] })) return;
+    if (!this.save({ ...state, records: [...state.records, record] })) return false;
+    this.preparing.add(record.id);
+    const matches = await verified(record.pid, record.started).catch(() => false);
+    this.preparing.delete(record.id);
+    const current = this.state;
+    if (
+      !current ||
+      this.closing.has(record.taskId) ||
+      !current.records.some(({ id }) => id === record.id)
+    )
+      return false;
+    const removeIntent = () =>
+      this.save({ ...current, records: current.records.filter(({ id }) => id !== record.id) });
+    if (!matches) {
+      removeIntent();
+      return false;
+    }
     try {
       process.kill(record.pid, "SIGSTOP");
     } catch {
-      this.save(state);
-      return;
+      removeIntent();
+      return false;
     }
     this.save({
-      records: [...state.records, { ...record, confirmed: true }],
-      pending: [...state.pending, diskPauseSchema.parse(record)],
+      records: current.records.map((row) =>
+        row.id === record.id ? { ...record, confirmed: true } : row,
+      ),
+      pending: [...current.pending, diskPauseSchema.parse(record)],
     });
+    return true;
   }
 
-  async end(taskId: string): Promise<void> {
-    if (hostPlatform() !== "linux" && hostPlatform() !== "darwin") return;
+  async end(taskId: string, graceMs?: number): Promise<ProgramOutcome[]> {
+    if (hostPlatform() !== "linux" && hostPlatform() !== "darwin") return [];
     this.closing.add(taskId);
     try {
       const records = this.state?.records.filter((record) => record.taskId === taskId);
-      if (!records?.length) return;
+      if (!records?.length) return [];
+      const needsBirth = records.some(
+        (record) => !record.confirmed && this.sameBoot(record) && !this.preparing.has(record.id),
+      );
+      const rows = needsBirth ? await readProcesses() : null;
+      const recovered: DiskPause[] = [];
       const outcomes = await Promise.all(
-        records.map((record) =>
-          this.sameBoot(record)
-            ? endHolder(
-                { pid: record.pid, name: record.program, started: record.started },
-                { continueAfterTerm: true },
-              )
-            : undefined,
-        ),
+        records.map((record): ProgramOutcome | Promise<ProgramOutcome> => {
+          const holder = { pid: record.pid, name: record.program, started: record.started };
+          if (!this.sameBoot(record) || this.preparing.has(record.id))
+            return { ...holder, outcome: "gone" };
+          if (!record.confirmed) {
+            if (!rows) return { ...holder, outcome: "survived" };
+            const row = rows.find(({ pid }) => pid === record.pid);
+            if (row?.started !== record.started || !row.stopped || row.exited)
+              return { ...holder, outcome: "gone" };
+            recovered.push(diskPauseSchema.parse(record));
+          }
+          return endHolder(holder, {
+            continueAfterTerm: true,
+            ...(graceMs !== undefined ? { graceMs } : {}),
+          });
+        }),
       );
       const ended = new Set(
         records.filter((_, index) => outcomes[index]?.outcome !== "survived").map(({ id }) => id),
       );
-      if (this.state && ended.size)
+      if (this.state && (ended.size || recovered.length)) {
+        const confirmed = new Set(recovered.map(({ id }) => id));
         this.save({
-          ...this.state,
-          records: this.state.records.filter(({ id }) => !ended.has(id)),
+          records: this.state.records
+            .filter(({ id }) => !ended.has(id))
+            .map((row) => (confirmed.has(row.id) ? { ...row, confirmed: true } : row)),
+          pending: [...this.state.pending, ...recovered],
         });
+      }
+      return outcomes;
     } finally {
       this.closing.delete(taskId);
     }

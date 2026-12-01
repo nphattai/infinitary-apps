@@ -1,12 +1,13 @@
 // @vitest-environment node
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { hostEnv } from "../hostEnv";
+import { sweepLeftovers } from "../tasks/leftoverPrograms";
 import { DiskBrake } from "./diskBrake";
 import { DiskPauses } from "./diskPauses";
 import { ProcessAttribution, readProcesses } from "./processResources";
@@ -16,43 +17,56 @@ const runsHere = process.platform === "darwin" || process.platform === "linux";
 const MIB = 1024 ** 2;
 const FILE_FOLLOWER = `
   const fs = require('node:fs');
-  const file = fs.openSync(process.argv[1], 'a+');
+  const path = process.argv[1];
+  const file = fs.openSync(path, 'a+');
   fs.writeSync(file, Buffer.alloc(1048576, 48));
+  process.on('SIGTERM', () => {
+    fs.writeFileSync(path + '.term', 'closed by SIGTERM');
+    process.exit(0);
+  });
   console.log('ready');
-  require('node:readline').createInterface({ input: process.stdin }).on('line', () => {
-    const bytes = Buffer.alloc(1048576);
-    fs.readSync(file, bytes, 0, bytes.length, 0);
-    fs.writeSync(file, bytes);
+  require('node:readline').createInterface({ input: process.stdin }).on('line', (command) => {
+    if (command === 'sparse') fs.ftruncateSync(file, fs.fstatSync(file).size + 1048576);
+    else {
+      const bytes = Buffer.alloc(1048576);
+      fs.readSync(file, bytes, 0, bytes.length, 0);
+      fs.writeSync(file, bytes);
+    }
     console.log('appended');
   });`;
 
 // INF-7973: a paused task writer survives a service restart and only the task's close ends it.
 test.skipIf(!runsHere)(
-  "pauses the sustained native writer, not a burst or an unowned writer",
+  "pauses only a corroborated native writer, rearms after continuation, and closes through TERM",
   async () => {
-    const dir = mkdtempSync(join(tmpdir(), "infinitary-disk-brake-"));
-    const temp = join(dir, "temp");
-    mkdirSync(temp);
+    const dir = scratchDir("infinitary-disk-brake-");
+    const root = join(dir, "task");
+    const temp = join(root, "temp");
+    mkdirSync(temp, { recursive: true });
     const device = statSync(temp, { bigint: true }).dev;
     const releases: (() => void)[] = [];
     const children: ReturnType<typeof spawn>[] = [];
-    const start = async (name: string, owner?: string, protect = false) => {
-      const child = spawn(process.execPath, ["-e", FILE_FOLLOWER, join(temp, `${name}.log`)], {
+    const hear = (lines: ReturnType<typeof createInterface>) =>
+      once(lines, "line", { signal: AbortSignal.timeout(4000) });
+    const start = async (name: string, owner?: string, protect = false, outside = false) => {
+      const file = join(outside ? dir : temp, `${name}.log`);
+      const child = spawn(process.execPath, ["-e", FILE_FOLLOWER, file], {
         cwd: temp,
         stdio: ["pipe", "pipe", "inherit"],
         env: hostEnv(),
       });
       children.push(child);
       const lines = createInterface({ input: child.stdout });
-      await once(lines, "line");
+      await hear(lines);
       const pid = child.pid;
       if (!pid) throw new Error("The file follower did not start");
       if (owner) releases.push(processRoots.add(pid, owner, protect));
       return {
         pid,
-        append: async () => {
-          const written = once(lines, "line");
-          child.stdin.write("append\n");
+        file,
+        append: async (request = "append") => {
+          const written = hear(lines);
+          child.stdin.write(`${request}\n`);
           await written;
         },
       };
@@ -63,15 +77,49 @@ test.skipIf(!runsHere)(
       const idle = await start("idle", "other-task");
       const model = await start("claude", "other-task", true);
       const unowned = await start("outside");
-      const ids = [writer.pid, burst.pid, idle.pid, model.pid, unowned.pid];
+      const outside = await start("outside-task-root", "build-task", false, true);
+      const sparse = await start("sparse", "build-task");
+      const initialSparseBlocks = statSync(sparse.file).blocks;
+      const ids = [
+        writer.pid,
+        burst.pid,
+        idle.pid,
+        model.pid,
+        unowned.pid,
+        outside.pid,
+        sparse.pid,
+      ];
       const tasks = () =>
         ["build-task", "other-task"].map((taskId) => ({
           taskId,
-          root: dir,
+          root,
           temp,
-          evidence: join(dir, "evidence"),
+          evidence: join(root, "evidence"),
         }));
       const pauses = new DiskPauses(dir);
+      const pauseFile = join(dir, "disk", "paused.json");
+      const mismatchedBirth = "replaced-task-writer";
+      let beforeSignal: unknown;
+      expect(
+        await pauses.pause(
+          {
+            pid: writer.pid,
+            started: mismatchedBirth,
+            taskId: "build-task",
+            program: "node",
+            localFile: writer.file,
+          },
+          async (pid, started) => {
+            beforeSignal = JSON.parse(readFileSync(pauseFile, "utf8")).records;
+            const row = (await readProcesses())?.find((process) => process.pid === pid);
+            return row?.started === started;
+          },
+        ),
+      ).toBe(false);
+      expect(beforeSignal).toEqual([
+        expect.objectContaining({ pid: writer.pid, started: mismatchedBirth, confirmed: false }),
+      ]);
+      expect(JSON.parse(readFileSync(pauseFile, "utf8")).records).toEqual([]);
       const brake = new DiskBrake({ tasks, pauses });
       const attribution = new ProcessAttribution();
       const source = async () => {
@@ -96,27 +144,23 @@ test.skipIf(!runsHere)(
           },
           source,
         );
-      for (let tick = 0; tick <= 8; tick++) {
+      const stopped = async () =>
+        (await readProcesses())
+          ?.filter((row) => ids.includes(row.pid) && row.stopped)
+          .map((row) => row.pid);
+      for (let tick = 0; tick <= 9; tick++) {
         await writer.append();
         await model.append();
         await unowned.append();
+        await outside.append();
+        await sparse.append("sparse");
         if (tick === 2) await burst.append();
         await sample(tick, (32 - tick) * MIB);
-        expect(pauses.observed()).toHaveLength(0);
+        if (tick < 9) expect(pauses.observed()).toHaveLength(0);
       }
-      await writer.append();
-      await model.append();
-      await unowned.append();
-      await sample(9, 23 * MIB);
-      await expect
-        .poll(async () =>
-          (await readProcesses())
-            ?.filter((row) => ids.includes(row.pid) && row.stopped)
-            .map((row) => row.pid),
-        )
-        .toEqual([writer.pid]);
-      const resumed = new DiskPauses(dir);
-      expect(resumed.observed()).toEqual([
+      expect(statSync(sparse.file).blocks).toBe(initialSparseBlocks);
+      const first = new DiskPauses(dir).observed();
+      expect(first).toEqual([
         {
           id: expect.any(String),
           at: expect.any(Number),
@@ -125,15 +169,35 @@ test.skipIf(!runsHere)(
           file: { path: "build.log", root: "temp" },
         },
       ]);
+      await expect.poll(stopped).toEqual([writer.pid]);
       await sample(10, 50 * MIB);
-      expect((await readProcesses())?.find(({ pid }) => pid === writer.pid)?.stopped).toBe(true);
-      await resumed.end("build-task");
+      expect(await stopped()).toEqual([writer.pid]);
+      process.kill(writer.pid, "SIGCONT");
+      for (let tick = 11; tick <= 19; tick++) {
+        await writer.append();
+        await sample(tick, (58 - tick) * MIB);
+        if (tick < 19) expect(pauses.observed()).toEqual(first);
+      }
+      await expect.poll(stopped).toEqual([writer.pid]);
+      const resumed = new DiskPauses(dir);
+      const delivered = resumed.observed();
+      expect(delivered.map(({ taskId }) => taskId)).toEqual(["build-task", "build-task"]);
+      expect(new Set(delivered.map(({ id }) => id)).size).toBe(2);
+      const close = await sweepLeftovers({
+        taskFolder: root,
+        folders: [temp],
+        endDiskPauses: () => resumed.end("build-task", 600),
+      });
+      expect(close.programs).toEqual([
+        expect.objectContaining({ pid: writer.pid, outcome: "ended" }),
+      ]);
+      expect(readFileSync(`${writer.file}.term`, "utf8")).toBe("closed by SIGTERM");
       expect(
         (await readProcesses())?.some(({ pid, exited }) => pid === writer.pid && !exited),
       ).toBe(false);
       const afterClose = new DiskPauses(dir);
-      const delivered = afterClose.observed();
-      expect(delivered.map(({ taskId }) => taskId)).toEqual(["build-task"]);
+      expect(afterClose.needsReconcile()).toBe(false);
+      expect(afterClose.observed()).toEqual(delivered);
       afterClose.acknowledge(delivered.map(({ id }) => id));
       expect(new DiskPauses(dir).observed()).toEqual([]);
     } finally {
@@ -146,8 +210,33 @@ test.skipIf(!runsHere)(
           await exit;
         }),
       );
-      rmSync(dir, { recursive: true, force: true });
     }
   },
   35_000,
 );
+
+// INF-7973: descriptor checks run on 15-second deadlines, not 15 seconds after discovery finishes.
+test("brake deadlines do not drift with discovery latency", async () => {
+  const dir = scratchDir("infinitary-disk-brake-clock-");
+  const brake = new DiskBrake({ tasks: () => [], pauses: new DiskPauses(dir) });
+  vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout"] });
+  try {
+    const started: number[] = [];
+    brake.start(
+      async () => {
+        started.push(performance.now());
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return { volumes: [], incomplete: false };
+      },
+      { processes: [], owners: new Map() },
+    );
+    await vi.advanceTimersByTimeAsync(60_400);
+    expect(started).toEqual([15_000, 30_000, 45_000, 60_000]);
+    brake.dispose();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(started).toHaveLength(4);
+  } finally {
+    brake.dispose();
+    vi.useRealTimers();
+  }
+});

@@ -11,9 +11,10 @@ import {
   validResourceMemory,
 } from "@shared/resources";
 import { hostPlatform } from "../platform";
+import { DiskBrake } from "./diskBrake";
 import type { DiskTaskFolders } from "./diskFolders";
-import type { VolumeRead } from "./diskVolumes";
-import { DiskWatch, type DiskWatchOptions } from "./diskWatch";
+import { DiskVolumeReader, type VolumeRead } from "./diskVolumes";
+import { DiskWatch, type DiskWatchOptions, diskPaths } from "./diskWatch";
 import { ProcessAttribution, type ProcessReading, processResources } from "./processResources";
 import { processRoots } from "./processRoots";
 import { folderOwners, readWorkingFolders } from "./workingFolders";
@@ -51,7 +52,7 @@ export class ResourceSampler {
   private sequence = 0;
   private readonly attribution = new ProcessAttribution();
   private readonly disk: DiskWatch | undefined;
-  private lastDiskAt = -Infinity;
+  private readonly brake?: DiskBrake;
   private pending: Promise<ResourceObservation> | undefined;
   private lastProcesses: ProcessReading[] | null = null;
   private processWindow: ProcessWindow | undefined;
@@ -67,11 +68,33 @@ export class ResourceSampler {
     | undefined;
 
   constructor(private readonly options: ResourceSamplerOptions = {}) {
-    this.disk = options.disk ? new DiskWatch(options.disk) : undefined;
+    const disk = options.disk;
+    this.disk = disk ? new DiskWatch(disk) : undefined;
+    if (disk?.pauses && (hostPlatform() === "darwin" || hostPlatform() === "linux")) {
+      this.brake = new DiskBrake({ pauses: disk.pauses, tasks: () => this.diskTasks() });
+      const reader = new DiskVolumeReader(disk.discovery);
+      const attribution = new ProcessAttribution();
+      this.brake.start(
+        () => reader.read(diskPaths(disk.roots, this.diskTasks())),
+        async () => {
+          const tasks = this.diskTasks();
+          const processes = (await options.processes?.()) ?? [];
+          return {
+            processes,
+            owners: attribution.owners(
+              processes,
+              processRoots.read(),
+              processRoots.readGroups(),
+              await this.folderOwners(processes, tasks),
+            ),
+          };
+        },
+      );
+    }
   }
 
   dispose(): void {
-    this.disk?.dispose();
+    this.brake?.dispose();
   }
 
   /** Simultaneous readers share one bounded window, not independent CPU baselines. */
@@ -97,12 +120,6 @@ export class ResourceSampler {
     return pending;
   }
 
-  /** A helper must still sample when the home is not asking. */
-  async readUnattendedDisk(): Promise<void> {
-    if ((this.options.now ?? (() => performance.now()))() - this.lastDiskAt >= 5_000)
-      await this.readDisk();
-  }
-
   async readDisk(receipt?: DiskReceipt): Promise<DiskObservation | null> {
     if (receipt?.epoch === this.epoch) this.disk?.acknowledge(receipt);
     if (!this.disk || this.pending || this.diskPending) return null;
@@ -116,7 +133,6 @@ export class ResourceSampler {
     if (!space) return null;
     const sequence = ++this.sequence;
     const at = (this.options.now ?? (() => performance.now()))();
-    this.lastDiskAt = at;
     const disk = this.disk.observe(space, tasks, at, sequence, async () => {
       const platform = hostPlatform();
       const processes =
@@ -278,7 +294,6 @@ export class ResourceSampler {
           processes: lastProcesses ?? [],
           owners: diskAndProcessOwners,
         });
-      if (disk) this.lastDiskAt = now();
       let total = 0;
       let idle = 0;
       for (let index = 0; index < last.length; index++) {

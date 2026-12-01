@@ -24,7 +24,7 @@ const log: DiskFile = {
 };
 const owner = { taskId: "installer", started: "Tue Dec  1 11:06:54 2026" };
 
-function windowRun(free: readonly number[], sizes: readonly number[]) {
+function windowRun(free: readonly number[], sizes: readonly number[], allocated = sizes) {
   const window = new DiskBrakeWindow();
   return free.map((mib, index) => {
     const at = 15_000 * index;
@@ -33,7 +33,13 @@ function windowRun(free: readonly number[], sizes: readonly number[]) {
       .observe(
         at,
         falling,
-        [{ ...log, sizeBytes: (sizes[index] ?? 0) * MIB }],
+        [
+          {
+            ...log,
+            sizeBytes: (sizes[index] ?? 0) * MIB,
+            allocatedBytes: (allocated[index] ?? 0) * MIB,
+          },
+        ],
         new Map([[log.pid, owner]]),
       )
       .map(({ pid }) => pid);
@@ -50,6 +56,13 @@ test("a fast disk fall does not pause a slower writer and steady low space never
     windowRun(
       falling.map(() => 7500),
       fastWriter,
+    ).flat(),
+  ).toEqual([]);
+  expect(
+    windowRun(
+      falling,
+      fastWriter,
+      fastWriter.map(() => 72),
     ).flat(),
   ).toEqual([]);
   const qualified = windowRun(falling, fastWriter);
