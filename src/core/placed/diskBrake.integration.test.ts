@@ -74,6 +74,7 @@ test.skipIf(!runsHere)(
     };
     try {
       const writer = await start("build", "build-task");
+      const peer = await start("package", "other-task");
       const burst = await start("linker", "build-task");
       const idle = await start("idle", "other-task");
       const model = await start("claude", "other-task", true);
@@ -83,6 +84,7 @@ test.skipIf(!runsHere)(
       const initialSparseBlocks = statSync(sparse.file).blocks;
       const ids = [
         writer.pid,
+        peer.pid,
         burst.pid,
         idle.pid,
         model.pid,
@@ -129,14 +131,13 @@ test.skipIf(!runsHere)(
         totalBytes: 64 * MIB,
         location: { kind: "app-data" as const },
       });
-      let freshBytes = 50 * MIB;
-      let stopReading: string | undefined;
+      const stopReads: string[] = [];
       const brake = new DiskBrake({
         tasks,
         pauses,
         readStopVolume: async ({ path }) => {
-          stopReading = path;
-          return volume(freshBytes);
+          stopReads.push(path);
+          return volume((stopReads.length === 1 ? 50 : 20) * MIB);
         },
       });
       const attribution = new ProcessAttribution();
@@ -152,6 +153,7 @@ test.skipIf(!runsHere)(
           .map((row) => row.pid);
       for (let tick = 0; tick <= 9; tick++) {
         await writer.append();
+        await peer.append();
         await model.append();
         await unowned.append();
         await outside.append();
@@ -161,13 +163,14 @@ test.skipIf(!runsHere)(
         if (tick < 9) expect(pauses.observed()).toHaveLength(0);
       }
       expect(statSync(sparse.file).blocks).toBe(initialSparseBlocks);
-      expect(stopReading).toBe(realpathSync(writer.file));
       expect(pauses.observed()).toEqual([]);
       expect(await stopped()).toEqual([]);
-      freshBytes = 20 * MIB;
+      expect(stopReads).toHaveLength(1);
+      expect([realpathSync(writer.file), realpathSync(peer.file)]).toContain(stopReads[0]);
       for (let tick = 10; tick <= 19; tick++) {
         await writer.append();
         await sample(tick, (51 - tick) * MIB);
+        if (tick < 19) expect(pauses.observed()).toEqual([]);
       }
       const first = new DiskPauses(dir).observed();
       expect(first).toEqual([

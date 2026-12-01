@@ -204,6 +204,7 @@ export class DiskBrake {
               latest.mountIdentity !== qualifiedVolume.mountIdentity ||
               latest.freeBytes > qualifiedVolume.freeBytes
             ) {
+              falling.delete(qualifiedVolume.device);
               this.window.resetVolume(qualifiedVolume.device);
               return false;
             }
