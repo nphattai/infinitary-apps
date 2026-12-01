@@ -99,8 +99,8 @@ async function procFiles(
       alongside(error, [] as string[]),
     );
     if (!descriptors.length) continue;
-    const executable = await readlink(`${base}/exe`).catch((error) => alongside(error, ""));
-    // A process without a readable executable can still be a competing writer.
+    // An unreadable executable name does not make readable descriptors incomplete.
+    const executable = await readlink(`${base}/exe`).catch(() => "");
     const program = basename(executable.replace(/ \(deleted\)$/, ""));
     if (!program && !requireComplete) continue;
     for (const fd of descriptors) {

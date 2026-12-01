@@ -161,6 +161,7 @@ On a Mac or Linux, the computer checks open writers every 15 seconds while free 
 It pauses one attributable writer with `SIGSTOP` only when the same open file grows in length at every reading over at least two minutes.
 The file’s allocated growth over that window must also be fast enough to use the space left within 30 minutes.
 An ambiguous inode, incomplete writer scan, steady tight disk, brief burst, unowned writer, app process or model client does not qualify.
+An unnamed program cannot be paused, but its readable descriptors still count when checking whether another writer is the only one.
 The descriptor must match a file inside the owning task’s folders on the same mounted volume.
 Only the task-relative path is sent home.
 The local record keeps the birth stamp, process number, file and time.

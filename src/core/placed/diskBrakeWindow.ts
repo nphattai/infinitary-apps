@@ -104,7 +104,7 @@ export class DiskBrakeWindow {
       const owner = eligible.get(file.pid);
       const volume = falling.get(file.device);
       const allocated = file.allocatedBytes;
-      if (!owner || !volume || allocated === undefined) {
+      if (!owner || !volume || allocated === undefined || !file.program) {
         this.histories.delete(key);
         continue;
       }

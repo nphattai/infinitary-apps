@@ -24,7 +24,13 @@ const log: DiskFile = {
 };
 const owner = { taskId: "installer", started: "Tue Dec  1 11:06:54 2026" };
 
-function windowRun(free: readonly number[], sizes: readonly number[], allocated = sizes) {
+function windowRun(
+  free: readonly number[],
+  sizes: readonly number[],
+  allocated = sizes,
+  writer = log,
+  competingWriter?: DiskFile,
+) {
   const window = new DiskBrakeWindow();
   return free.map((mib, index) => {
     const at = 15_000 * index;
@@ -35,12 +41,13 @@ function windowRun(free: readonly number[], sizes: readonly number[], allocated 
         falling,
         [
           {
-            ...log,
+            ...writer,
             sizeBytes: (sizes[index] ?? 0) * MIB,
             allocatedBytes: (allocated[index] ?? 0) * MIB,
           },
+          ...(competingWriter ? [competingWriter] : []),
         ],
-        new Map([[log.pid, owner]]),
+        new Map([[writer.pid, owner]]),
       )
       .map(({ pid }) => pid);
   });
@@ -74,4 +81,15 @@ test("a fast disk fall does not pause a slower writer and steady low space never
   const qualified = windowRun(falling, fastWriter);
   expect(qualified.slice(0, 10).flat()).toEqual([]);
   expect(qualified[10]).toEqual([14410]);
+});
+
+// INF-7973 only pauses a named sole task writer. Linux can read a descriptor without its executable label.
+test("unnamed descriptors can veto a pause but cannot qualify for one", () => {
+  const falling = [10500, 10200, 9900, 9600, 9300, 9000, 8700, 8400, 8100, 7800, 7500];
+  const fastWriter = [72, 372, 672, 972, 1272, 1572, 1872, 2172, 2472, 2772, 3072];
+  const unnamed = { ...log, program: "" };
+  expect(windowRun(falling, fastWriter, fastWriter, unnamed).flat()).toEqual([]);
+  expect(
+    windowRun(falling, fastWriter, fastWriter, log, { ...unnamed, pid: 14411 }).flat(),
+  ).toEqual([]);
 });
