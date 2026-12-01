@@ -65,6 +65,10 @@ test("a fast disk fall does not pause a slower writer and steady low space never
       fastWriter.map(() => 72),
     ).flat(),
   ).toEqual([]);
+  const allocationWithSparseExtension = [
+    72, 372, 672, 972, 1272, 1272, 1572, 1872, 2172, 2472, 2772,
+  ];
+  expect(windowRun(falling, fastWriter, allocationWithSparseExtension).flat()).toEqual([]);
   const qualified = windowRun(falling, fastWriter);
   expect(qualified.slice(0, 10).flat()).toEqual([]);
   expect(qualified[10]).toEqual([14410]);
