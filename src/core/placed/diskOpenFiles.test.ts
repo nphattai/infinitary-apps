@@ -31,24 +31,34 @@ vi.mock("node:fs/promises", async (load) => {
   };
 });
 
-// Hosted run 46749337213: denial at the optional label lookup must not discard readable descriptor evidence.
 test.skipIf(process.platform !== "linux")(
   "retains a native writable descriptor without its label but rejects an unreadable inventory",
   async () => {
     const folder = await realpath(scratchDir("infinitary-brake-proc-"));
-    const path = join(folder, "build.log");
-    const file = await open(path, "a+");
+    const buildLog = join(folder, "build.log");
+    const packageLog = join(folder, "package.log");
+    await using build = await open(buildLog, "a+");
+    await using packaging = await open(packageLog, "a+");
     try {
-      await file.writeFile("Building the desktop installer\n");
+      await build.writeFile("Building the desktop installer\n");
+      await packaging.writeFile("Assembling the installer archive\n");
       denied.path = `/proc/${process.pid}/exe`;
-      const readable = (await readDiskOpenFiles([], true)).find((entry) => entry.path === path);
-      expect(readable).toMatchObject({ pid: process.pid, program: "", read: true, write: true });
+      const readable = (await readDiskOpenFiles([], true)).filter(
+        ({ path }) => path === buildLog || path === packageLog,
+      );
+      const writer = { pid: process.pid, program: "", read: true, write: true };
+      expect(readable).toHaveLength(2);
+      expect(readable).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ ...writer, path: buildLog }),
+          expect.objectContaining({ ...writer, path: packageLog }),
+        ]),
+      );
 
-      denied.path = `/proc/${process.pid}/fdinfo/${file.fd}`;
+      denied.path = `/proc/${process.pid}/fdinfo/${build.fd}`;
       expect(await readDiskOpenFiles([], true)).toEqual([]);
     } finally {
       denied.path = "";
-      await file.close();
     }
   },
 );
