@@ -1,6 +1,8 @@
 import type { DiskReceipt, DiskResources } from "@shared/diskResources";
+import { DiskBrake } from "./diskBrake";
 import { DiskDiagnosis, type DiskProcessSource } from "./diskDiagnosis";
 import type { DiskTaskFolders } from "./diskFolders";
+import type { DiskPauses } from "./diskPauses";
 import { DiskRates } from "./diskRates";
 import {
   type DiskDiscovery,
@@ -14,6 +16,7 @@ export type DiskWatchOptions = {
   roots: readonly DiskPath[];
   discovery?: DiskDiscovery | undefined;
   tasks: () => readonly DiskTaskFolders[];
+  pauses?: DiskPauses;
 };
 
 /** One computer's disk history; volume identities are scoped to this sampler lifetime. */
@@ -23,6 +26,7 @@ export class DiskWatch {
   private mountedByDevice = new Map<bigint, string>();
   private readonly diagnosis = new DiskDiagnosis();
   private readonly reader: DiskVolumeReader;
+  private readonly brake?: DiskBrake;
   private readonly qualifying = new Map<
     string,
     {
@@ -36,6 +40,12 @@ export class DiskWatch {
 
   constructor(private readonly options: DiskWatchOptions) {
     this.reader = new DiskVolumeReader(options.discovery);
+    if (options.pauses)
+      this.brake = new DiskBrake({ pauses: options.pauses, tasks: options.tasks });
+  }
+
+  dispose(): void {
+    this.brake?.dispose();
   }
 
   space(tasks: readonly DiskTaskFolders[]): Promise<VolumeRead> {
@@ -56,7 +66,8 @@ export class DiskWatch {
     ]);
   }
 
-  acknowledge({ through, volumes }: DiskReceipt): void {
+  acknowledge({ through, volumes, pauses }: DiskReceipt): void {
+    if (pauses) this.options.pauses?.acknowledge(pauses);
     const received = new Set(volumes);
     for (const [identity, episode] of this.qualifying) {
       const volume = this.volumes.get(identity);
@@ -154,8 +165,11 @@ export class DiskWatch {
     }
     this.mountedByDevice = mounted;
     this.diagnosis.sample(at, falling, tasks, processes);
+    void this.brake?.sample(at, space, processes);
+    const paused = this.options.pauses?.observed();
     return {
       incomplete,
+      ...(paused?.length ? { paused } : {}),
       volumes: reading.map(({ device, needsBaseline, present, episode, ...volume }) => {
         const { ready, growth } = present
           ? this.diagnosis.read(device, at)

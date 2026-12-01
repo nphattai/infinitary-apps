@@ -1408,6 +1408,7 @@
 "feedDiscarded" = "Descartada";
 "feedDiskFilling" = "El disco se está llenando · %1$@";
 "feedDiskLow" = "Poco espacio en disco · %1$@";
+"feedDiskWriterPaused" = "%1$@ en pausa: poco espacio en disco";
 "feedDropped" = "Abandonada: %1$@";
 "feedFailed" = "Falló: %1$@";
 "feedFinished" = "Terminada";

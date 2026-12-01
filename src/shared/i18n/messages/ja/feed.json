@@ -70,6 +70,7 @@
   "feedDiscarded": "破棄",
   "feedDiskFilling": "ディスクの空き容量が減少中 · {computer}",
   "feedDiskLow": "ディスクの空き容量が不足 · {computer}",
+  "feedDiskWriterPaused": "{program} を一時停止：空き容量不足",
   "feedDropped": "取りやめ：{sentence}",
   "feedFailed": "失敗：{problem}",
   "feedFinished": "完了",

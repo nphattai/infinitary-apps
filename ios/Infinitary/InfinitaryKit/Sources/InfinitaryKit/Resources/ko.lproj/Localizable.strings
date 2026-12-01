@@ -1408,6 +1408,7 @@
 "feedDiscarded" = "폐기함";
 "feedDiskFilling" = "디스크가 차고 있음 · %1$@";
 "feedDiskLow" = "디스크 공간 부족 · %1$@";
+"feedDiskWriterPaused" = "%1$@ 일시 정지: 디스크 공간 부족";
 "feedDropped" = "중단함: %1$@";
 "feedFailed" = "실패: %1$@";
 "feedFinished" = "끝남";

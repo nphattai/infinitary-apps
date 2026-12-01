@@ -47288,6 +47288,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Disk low · ${computer}`;
   }
+  function feedDiskWriterPaused(input2) {
+    const program2 = input2.program;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تم إيقاف ${program2} مؤقتًا: مساحة القرص منخفضة`;
+      case "de":
+        return `${program2} pausiert: wenig Speicherplatz`;
+      case "es":
+        return `${program2} en pausa: poco espacio en disco`;
+      case "fr":
+        return `${program2} en pause : espace disque faible`;
+      case "ja":
+        return `${program2} を一時停止：空き容量不足`;
+      case "ko":
+        return `${program2} 일시 정지: 디스크 공간 부족`;
+      case "pt-BR":
+        return `${program2} em pausa: pouco espaço em disco`;
+      case "zh-Hans":
+        return `已暂停 ${program2}：磁盘空间不足`;
+      case "zh-Hant":
+        return `已暫停 ${program2}：磁碟空間不足`;
+      case "en-XA":
+        return `[Þáûšéð ${program2}: ðîšķ šþáçé ļöŵ ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Paused ‬${program2}‮: disk space low‬`;
+    }
+    return `Paused ${program2}: disk space low`;
+  }
   function feedDropped(input2) {
     const sentence = input2.sentence;
     switch (currentLanguage()) {
@@ -135386,6 +135414,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     feedDiscarded,
     feedDiskFilling,
     feedDiskLow,
+    feedDiskWriterPaused,
     feedDropped,
     feedFailed,
     feedFinished,
@@ -139716,6 +139745,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "feedDiscarded": [],
     "feedDiskFilling": ["computer"],
     "feedDiskLow": ["computer"],
+    "feedDiskWriterPaused": ["program"],
     "feedDropped": ["sentence"],
     "feedFailed": ["problem"],
     "feedFinished": [],
@@ -156443,6 +156473,13 @@ ${startersHtml()}`;
       growthBytesPerMinute: growth
     })
   ]);
+  const diskPauseSchema = object({
+    id: uuid(),
+    taskId,
+    program,
+    at: number().int().nonnegative(),
+    file: diskGrowthSchema.options[0].pick({ path: true, root: true }).optional()
+  });
   const location = discriminatedUnion("kind", [
     object({ kind: _enum(["app-data", "helper-data", "work-area", "task-area"]) }),
     object({ kind: literal("task-root"), taskId, root })
@@ -156450,7 +156487,8 @@ ${startersHtml()}`;
   const diskReceiptSchema = object({
     epoch: uuid(),
     through: number().int().positive(),
-    volumes: array(number().int().positive())
+    volumes: array(number().int().positive()),
+    pauses: array(uuid()).max(32).optional()
   });
   const volume = object({
     id: number().int().positive(),
@@ -156466,7 +156504,8 @@ ${startersHtml()}`;
   const diskResourcesSchema = object({
     /** The platform could not read one or more of the known work locations. */
     incomplete: boolean(),
-    volumes: array(volume)
+    volumes: array(volume),
+    paused: array(diskPauseSchema).max(32).optional()
   });
   const diskObservationSchema = object({
     epoch: uuid(),

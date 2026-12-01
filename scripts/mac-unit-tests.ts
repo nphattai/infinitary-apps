@@ -37,6 +37,8 @@ export const MAC_UNIT_FILES = [
   "src/core/devices/computerUpdate.test.ts",
   // Native same-group fork/exec, macOS birth identities and receipt cancellation.
   "src/core/placed/loadLine.integration.test.ts",
+  // The disk floor reads native descriptors and process stops.
+  "src/core/placed/diskBrake.integration.test.ts",
   // Idle disk diagnosis samples native Mac process identities only on demand.
   "src/core/placed/diskWatch.integration.test.ts",
   // A word's profile refused by a real macOS access list its mode does not show (chmod +a, ls -le).

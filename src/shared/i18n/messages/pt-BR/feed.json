@@ -74,6 +74,7 @@
   "feedDiscarded": "Descartada",
   "feedDiskFilling": "O disco está enchendo · {computer}",
   "feedDiskLow": "Pouco espaço em disco · {computer}",
+  "feedDiskWriterPaused": "{program} em pausa: pouco espaço em disco",
   "feedDropped": "Abandonada: {sentence}",
   "feedFailed": "Falhou: {problem}",
   "feedFinished": "Concluída",

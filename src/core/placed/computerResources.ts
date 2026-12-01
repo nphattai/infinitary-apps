@@ -39,6 +39,7 @@ export class ComputerResources {
     { reading: UnknownReading; started: number }
   >();
   private readonly last = new Map<string | null, { epoch: string; sequence: number }>();
+  private readonly pauseReceipts = new Map<string | null, DiskReceipt>();
   private readonly diskReceipts = new Map<string | null, DiskReceipt>();
   private readonly idle = new Map<string | null, object>();
   private readonly pending = new Map<string | null, Pending>();
@@ -47,7 +48,7 @@ export class ComputerResources {
 
   constructor(
     private readonly options: {
-      local: Pick<ResourceSampler, "read"> & Partial<Pick<ResourceSampler, "readDisk">>;
+      local: Pick<ResourceSampler, "read"> & Partial<Pick<ResourceSampler, "readDisk" | "dispose">>;
       work: Pick<WorkDevices, "ask" | "inReach" | "version" | "onWorkDevice">;
       now?: () => number;
     },
@@ -57,6 +58,7 @@ export class ComputerResources {
     this.unsubscribe = options.work.onWorkDevice(({ deviceId }) => {
       this.idle.delete(deviceId);
       this.diskReceipts.delete(deviceId);
+      this.pauseReceipts.delete(deviceId);
       this.held.delete(deviceId);
       this.failures.delete(deviceId);
       this.last.delete(deviceId);
@@ -133,7 +135,7 @@ export class ComputerResources {
     void Promise.resolve()
       .then(() => {
         if (expired || this.pending.get(deviceId) !== pending) return undefined;
-        const receipt = this.diskReceipts.get(deviceId);
+        const receipt = this.diskReceipt(deviceId);
         return deviceId === null
           ? this.options.local.read(receipt)
           : this.options.work.ask(deviceId, RESOURCE_ORDER, receipt ? [receipt] : []);
@@ -184,7 +186,7 @@ export class ComputerResources {
     }
     const request = {};
     this.idle.set(deviceId, request);
-    const receipt = this.diskReceipts.get(deviceId);
+    const receipt = this.diskReceipt(deviceId);
     const started = this.now();
     let expired = false;
     const deadline = setTimeout(() => {
@@ -220,11 +222,25 @@ export class ComputerResources {
   }
 
   acknowledgeDisk(computerId: string | null, receipt: DiskReceipt): void {
-    this.diskReceipts.set(computerId, receipt);
+    const target = receipt.pauses ? this.pauseReceipts : this.diskReceipts;
+    const other = receipt.pauses ? this.diskReceipts : this.pauseReceipts;
+    if (other.get(computerId)?.epoch !== receipt.epoch) other.delete(computerId);
+    const previous = target.get(computerId);
+    if (previous?.epoch !== receipt.epoch || previous.through <= receipt.through)
+      target.set(computerId, receipt);
+  }
+
+  private diskReceipt(computerId: string | null): DiskReceipt | undefined {
+    const disk = this.diskReceipts.get(computerId);
+    const pause = this.pauseReceipts.get(computerId);
+    if (!disk || !pause) return disk ?? pause;
+    if (disk.epoch !== pause.epoch) return disk;
+    return { ...disk, pauses: pause.pauses };
   }
 
   dispose(): void {
     this.stopped = true;
+    this.options.local.dispose?.();
     this.unsubscribe();
     for (const pending of this.pending.values()) pending.invalidate();
     this.pending.clear();
@@ -233,6 +249,7 @@ export class ComputerResources {
     this.failures.clear();
     this.last.clear();
     this.diskReceipts.clear();
+    this.pauseReceipts.clear();
   }
 
   /** Cached readers see the same refusal as the reader whose refresh failed. */

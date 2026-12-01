@@ -80,6 +80,7 @@
   "feedDiscarded": "تم التجاهل",
   "feedDiskFilling": "القرص يمتلئ · {computer}",
   "feedDiskLow": "مساحة القرص منخفضة · {computer}",
+  "feedDiskWriterPaused": "تم إيقاف {program} مؤقتًا: مساحة القرص منخفضة",
   "feedDropped": "أُسقطت: {sentence}",
   "feedFailed": "فشل: {problem}",
   "feedFinished": "انتهت",

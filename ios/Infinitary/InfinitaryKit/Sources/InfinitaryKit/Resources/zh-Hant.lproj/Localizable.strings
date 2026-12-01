@@ -1408,6 +1408,7 @@
 "feedDiscarded" = "已捨棄";
 "feedDiskFilling" = "磁碟空間正在耗盡 · %1$@";
 "feedDiskLow" = "磁碟空間不足 · %1$@";
+"feedDiskWriterPaused" = "已暫停 %1$@：磁碟空間不足";
 "feedDropped" = "已放棄：%1$@";
 "feedFailed" = "失敗：%1$@";
 "feedFinished" = "已完成";

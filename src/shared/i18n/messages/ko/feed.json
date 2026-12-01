@@ -70,6 +70,7 @@
   "feedDiscarded": "폐기함",
   "feedDiskFilling": "디스크가 차고 있음 · {computer}",
   "feedDiskLow": "디스크 공간 부족 · {computer}",
+  "feedDiskWriterPaused": "{program} 일시 정지: 디스크 공간 부족",
   "feedDropped": "중단함: {sentence}",
   "feedFailed": "실패: {problem}",
   "feedFinished": "끝남",

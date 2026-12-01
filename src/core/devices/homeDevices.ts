@@ -37,6 +37,7 @@ import type { AppPaths } from "../paths";
 import { ComputerLoads } from "../placed/computerLoads";
 import { ComputerResourceFeed } from "../placed/computerResourceFeed";
 import { ComputerResources } from "../placed/computerResources";
+import { diskPausesAt } from "../placed/diskPauses";
 import type { DiskComputerSample } from "../placed/diskWarning";
 import { fseventsdFixture, fseventsdSampler } from "../placed/fseventsdReading";
 import { LoadLine } from "../placed/loadLine";
@@ -212,6 +213,7 @@ export async function startHomeDevices(options: {
           : fseventsdSampler(),
       processes: readProcesses,
       disk: {
+        pauses: diskPausesAt(paths.userData),
         discovery: host.diskDiscovery,
         roots: [
           { path: paths.userData, location: { kind: "app-data" } },

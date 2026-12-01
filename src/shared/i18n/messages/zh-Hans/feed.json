@@ -70,6 +70,7 @@
   "feedDiscarded": "已丢弃",
   "feedDiskFilling": "磁盘空间正在耗尽 · {computer}",
   "feedDiskLow": "磁盘空间不足 · {computer}",
+  "feedDiskWriterPaused": "已暂停 {program}：磁盘空间不足",
   "feedDropped": "已放弃：{sentence}",
   "feedFailed": "失败：{problem}",
   "feedFinished": "已完成",

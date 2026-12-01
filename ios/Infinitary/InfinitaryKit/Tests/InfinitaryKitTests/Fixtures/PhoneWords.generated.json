@@ -1515,6 +1515,7 @@
   {"said":{"m":"feedDiscarded"},"words":"Discarded"},
   {"said":{"m":"feedDiskFilling","a":{"computer":"‹computer›"}},"words":"Disk filling · ‹computer›"},
   {"said":{"m":"feedDiskLow","a":{"computer":"‹computer›"}},"words":"Disk low · ‹computer›"},
+  {"said":{"m":"feedDiskWriterPaused","a":{"program":"‹program›"}},"words":"Paused ‹program›: disk space low"},
   {"said":{"m":"feedDropped","a":{"sentence":"‹sentence›"}},"words":"Dropped: ‹sentence›"},
   {"said":{"m":"feedFailed","a":{"problem":"‹problem›"}},"words":"Failed: ‹problem›"},
   {"said":{"m":"feedFinished"},"words":"Finished"},

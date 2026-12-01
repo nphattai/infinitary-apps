@@ -16,7 +16,7 @@ import {
   type CaptainAllowance,
 } from "@shared/captainAllowances";
 import { HERE } from "@shared/deviceNames";
-import type { DiskGrowth } from "@shared/diskResources";
+import type { DiskGrowth, DiskPause } from "@shared/diskResources";
 import {
   directionOverrideEndedWords,
   directionOverrideWords,
@@ -103,6 +103,7 @@ export type NoticeFacts =
       warningId: string;
       writer: Extract<DiskGrowth, { kind: "task-file" }>;
     }
+  | { kind: "disk-floor-paused"; computerId: string | null; label: string; pause: DiskPause }
   | { kind: "disk-warning-ended"; computerId: string | null; label: string; warningId: string }
   | {
       /**
@@ -709,6 +710,13 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
       // i18n-exempt: Operational instructions served only to the first mate.
       "Use steer_crewmate now. Give the task-relative file, size, program and growth. Ask the crewmate to verify the writer, stop what writes it, and remove or empty the file unless the task needs it. Do not stop or delete anything yourself. Do not add an Activity line or a new card allowance for this update.",
       readerSavedAnswer(facts.warningId, JSON.stringify(facts)),
+    ].join("\n"),
+  "disk-floor-paused": (facts) =>
+    [
+      `[fm-op] ${facts.label} paused a task writer at the disk space floor.`,
+      // i18n-exempt: Operational instructions served only to the first mate.
+      "Steer the owning crewmate to verify the program on its own computer and end it or explicitly continue it when safe. A paused program stays stopped after an ordinary end request until it is continued or killed. Do not signal it yourself or open a card merely to repeat this notice.",
+      readerSavedAnswer(facts.pause.id, JSON.stringify(facts)),
     ].join("\n"),
   "disk-warning-ended": (facts) =>
     `[fm-op] Disk warning ${facts.warningId} ended after 30 minutes without low space or filling. Show no card. Take down any unanswered offer for this warning.`,

@@ -219,7 +219,7 @@
     {
       "name": "placed",
       "path": "src/core/placed",
-      "about": "Work placed on other computers, their resource readings and warnings",
+      "about": "Work placed on other computers, their resource readings, warnings and local disk pauses",
       "group": "Other computers"
     },
     {
@@ -480,7 +480,7 @@
     {
       "from": "claude",
       "to": "placed",
-      "why": "finds the Claude client's processes and reads whether macOS file watches were interrupted"
+      "why": "finds the Claude client's processes, reads whether macOS file watches were interrupted and protects the client from disk pauses"
     },
     {
       "from": "claude",
@@ -700,7 +700,7 @@
     {
       "from": "helper",
       "to": "placed",
-      "why": "measures its load and disk space and answers placement facts"
+      "why": "measures its load and disk space, can pause a disk writer offline, and answers placement facts"
     },
     {
       "from": "helper",
@@ -1080,7 +1080,7 @@
     {
       "from": "placed",
       "to": "orchestrator",
-      "why": "wakes the first mate about resource warnings and resumes crewmates"
+      "why": "wakes the first mate about resource warnings and disk pauses, and resumes crewmates"
     },
     {
       "from": "placed",
@@ -1110,7 +1110,7 @@
     {
       "from": "placed",
       "to": "tasks",
-      "why": "records leftovers and hand-over files and forgets a closed task's shell groups"
+      "why": "records leftovers, hand-over files and disk pauses, and forgets a closed task's shell groups"
     },
     {
       "from": "placed",
@@ -1295,7 +1295,7 @@
     {
       "from": "tasks",
       "to": "placed",
-      "why": "finds programs holding a task's folders"
+      "why": "finds programs holding a task's folders and ends its paused writers"
     },
     {
       "from": "tasks",

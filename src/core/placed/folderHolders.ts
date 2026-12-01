@@ -242,6 +242,7 @@ export async function endHolder(
     graceMs?: number;
     wait?: (ms: number) => Promise<void>;
     processes?: () => Promise<ProcessReading[] | null>;
+    continueAfterTerm?: boolean;
   } = {},
 ): Promise<ProgramOutcome> {
   const wait = options.wait ?? sleep;
@@ -255,6 +256,8 @@ export async function endHolder(
   const before = await birthOf(holder.pid, read);
   if (before !== holder.started) return result(before === null ? "survived" : "gone");
   if (!signal(holder.pid, "SIGTERM")) return result("gone");
+  if (options.continueAfterTerm && (await birthOf(holder.pid, read)) === holder.started)
+    signal(holder.pid, "SIGCONT");
   if (await goneWithin(holder, options.graceMs ?? HOLDER_GRACE_MS, wait, read))
     return result("ended");
   const still = await birthOf(holder.pid, read);

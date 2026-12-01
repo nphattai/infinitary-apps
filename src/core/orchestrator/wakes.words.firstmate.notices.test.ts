@@ -82,6 +82,32 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
       ].join("\n"),
     },
   ],
+  "disk-floor-paused": [
+    {
+      name: "the pause tells only the owning crewmate to handle the writer",
+      wake: {
+        facts: {
+          kind: "disk-floor-paused",
+          computerId: null,
+          label: "This computer",
+          pause: {
+            id: "fd3202f2-df43-44bc-abc3-308cf359b334",
+            taskId: "479823ee",
+            at: 1796077244000,
+            program: "ffmpeg",
+          },
+        },
+      },
+      words: [
+        "[fm-op] This computer paused a task writer at the disk space floor.",
+        "Steer the owning crewmate to verify the program on its own computer and end it or explicitly continue it when safe. A paused program stays stopped after an ordinary end request until it is continued or killed. Do not signal it yourself or open a card merely to repeat this notice.",
+        readerSavedAnswer(
+          "fd3202f2-df43-44bc-abc3-308cf359b334",
+          '{"kind":"disk-floor-paused","computerId":null,"label":"This computer","pause":{"id":"fd3202f2-df43-44bc-abc3-308cf359b334","taskId":"479823ee","at":1796077244000,"program":"ffmpeg"}}',
+        ),
+      ].join("\n"),
+    },
+  ],
   "disk-warning-ended": [
     {
       name: "the approved disk watch ends without a new card",

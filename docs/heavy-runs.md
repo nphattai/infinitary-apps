@@ -121,7 +121,8 @@ The first mate offers one card only when a computer with room also passes the ta
 With no such computer the first mate shows no card unless a run holding the line looks stuck.
 The notice stops no work and changes no automatic placement.
 
-No pressure change kills, pauses, slows or moves a running program.
+No memory pressure change kills, pauses, slows or moves a running program.
+The disk floor below is independent of memory pressure.
 With Computer cleanup enabled, on a memory warning or a finished-task line blockage, the first mate offers a read-only cleanup look on the reporting computer before spending the captain’s plan’s allowance, and starts it only on yes.
 The runbook owns that procedure, not the pressure wake: disabling it withdraws the offer guidance and the skill for new looks, without cancelling running conversations or suppressing the pressure facts.
 It starts off on a fresh install (`docs/runbooks.md`, "Built-ins"), so there a warning still writes its Activity line and wakes the first mate with the same facts, and the first mate has no cleanup look to offer.
@@ -153,7 +154,20 @@ A fresh CPU and memory reply without disk facts does not count as a disk reading
 The first mate steers an available crewmate when its task owns the writer and shows a card only when no task owns it, the data is needed, or no crewmate can act.
 For an unowned writer or a low disk with no identified writer, it offers the disk look while Computer cleanup is on.
 The captain’s yes authorizes a read-only look on the reporting computer and affected volume, not removal.
-The watch neither stops a program nor deletes a file, and starting and placing work do not depend on disk readings.
+The warning itself neither stops a program nor deletes a file.
+Starting and placing work and the heavy-run line do not depend on disk readings.
+
+On a Mac or Linux, the computer checks open writers every 15 seconds while free space falls below the 10 GiB floor, even when a helper loses its link to the home.
+It pauses one attributable writer with `SIGSTOP` only when the same open file grows on every reading over at least two minutes and that writer alone would use the space left within 30 minutes.
+An ambiguous inode, incomplete writer scan, steady tight disk, brief burst, unowned writer, app process or model client does not qualify.
+The file can be outside the owning task's folders; only a path relative to one of its own folders is sent home.
+The local record keeps the birth stamp, process number, file and time.
+The home records one task and Activity line and sends one `:floor` wake, without the process number.
+The computer never continues a writer automatically, even when free space recovers.
+The owning crewmate can verify its identity and explicitly continue or end it in a local shell.
+An ordinary end request alone does not let a stopped process exit.
+Closing the task checks the birth again, asks the writer to end, then continues it so it can exit.
+The computer drops the pause record after the writer is gone and keeps the unsent notice until the home acknowledges it.
 
 ### A look for disk space
 

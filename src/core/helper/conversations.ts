@@ -20,6 +20,7 @@ import { JobManager } from "../jobs/jobManager";
 import { Ticker } from "../orchestrator/ticker";
 import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
 import { createPiSessionFactory } from "../pi/sessionFactory";
+import { diskPausesAt } from "../placed/diskPauses";
 import {
   heldAgainst,
   sensedLeftOf,
@@ -356,7 +357,7 @@ export async function startConversations(options: {
     claudeConfigDir: () => defaultClaudeConfigDir(),
     // What a closed task left running here stops before its folders go
     // (docs/leftover-programs.md, "On a computer that runs work").
-    leftovers: placedLeftovers(tasks),
+    leftovers: placedLeftovers(tasks, { pauses: diskPausesAt(options.dataDir) }),
     ...(options.leftBehind ? { closing: options.leftBehind.sweep.bind(options.leftBehind) } : {}),
     log,
   });

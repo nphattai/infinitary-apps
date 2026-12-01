@@ -1473,6 +1473,7 @@ public enum PhoneMessages {
     public static func `feedDiscarded`() -> String { PhoneWords.format("feedDiscarded", []) }
     public static func `feedDiskFilling`(`computer`: String) -> String { PhoneWords.format("feedDiskFilling", [`computer`]) }
     public static func `feedDiskLow`(`computer`: String) -> String { PhoneWords.format("feedDiskLow", [`computer`]) }
+    public static func `feedDiskWriterPaused`(`program`: String) -> String { PhoneWords.format("feedDiskWriterPaused", [`program`]) }
     public static func `feedDropped`(`sentence`: String) -> String { PhoneWords.format("feedDropped", [`sentence`]) }
     public static func `feedFailed`(`problem`: String) -> String { PhoneWords.format("feedFailed", [`problem`]) }
     public static func `feedFinished`() -> String { PhoneWords.format("feedFinished", []) }
@@ -7005,6 +7006,7 @@ extension PhoneWords {
         "feedDiscarded": [],
         "feedDiskFilling": ["computer"],
         "feedDiskLow": ["computer"],
+        "feedDiskWriterPaused": ["program"],
         "feedDropped": ["sentence"],
         "feedFailed": ["problem"],
         "feedFinished": [],

@@ -106,7 +106,10 @@ Si l’ordinateur ne peut pas garder sa propre copie, la mise à jour du paquet 
 
 L’activité vous avertit une fois si un disque risque d’être plein dans les deux heures ou s’il reste moins de 20 Gio, même lorsque l’équipage ne travaille pas.
 Votre second contacte le membre d’équipage dont la tâche écrit le fichier, ou s’adresse à vous si l’équipage ne peut pas intervenir.
-Un avertissement n’arrête pas le travail en cours et n’empêche pas de lancer de nouvelles tâches.
+Un avertissement n’empêche pas le démarrage de nouvelles tâches.
+S’il reste moins de 10 Gio sur un Mac ou un ordinateur Linux, Infinitary peut mettre en pause un programme de tâche dont le fichier continue de grossir et remplirait le disque en 30 minutes.
+L’activité et le dossier de la tâche nomment le programme. Les autres tâches continuent, et un espace libre faible mais stable ne déclenche aucune pause.
+Le membre d’équipage peut arrêter ou reprendre le programme. Infinitary ne le reprend jamais automatiquement.
 
 ## Déplacer une tâche vers un autre ordinateur {#move-a-task-to-another-computer}
 

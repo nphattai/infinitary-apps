@@ -51,6 +51,7 @@ export class ResourceSampler {
   private sequence = 0;
   private readonly attribution = new ProcessAttribution();
   private readonly disk: DiskWatch | undefined;
+  private lastDiskAt = -Infinity;
   private pending: Promise<ResourceObservation> | undefined;
   private lastProcesses: ProcessReading[] | null = null;
   private processWindow: ProcessWindow | undefined;
@@ -67,6 +68,10 @@ export class ResourceSampler {
 
   constructor(private readonly options: ResourceSamplerOptions = {}) {
     this.disk = options.disk ? new DiskWatch(options.disk) : undefined;
+  }
+
+  dispose(): void {
+    this.disk?.dispose();
   }
 
   /** Simultaneous readers share one bounded window, not independent CPU baselines. */
@@ -92,6 +97,12 @@ export class ResourceSampler {
     return pending;
   }
 
+  /** A helper must still sample when the home is not asking. */
+  async readUnattendedDisk(): Promise<void> {
+    if ((this.options.now ?? (() => performance.now()))() - this.lastDiskAt >= 5_000)
+      await this.readDisk();
+  }
+
   async readDisk(receipt?: DiskReceipt): Promise<DiskObservation | null> {
     if (receipt?.epoch === this.epoch) this.disk?.acknowledge(receipt);
     if (!this.disk || this.pending || this.diskPending) return null;
@@ -105,6 +116,7 @@ export class ResourceSampler {
     if (!space) return null;
     const sequence = ++this.sequence;
     const at = (this.options.now ?? (() => performance.now()))();
+    this.lastDiskAt = at;
     const disk = this.disk.observe(space, tasks, at, sequence, async () => {
       const platform = hostPlatform();
       const processes =
@@ -266,6 +278,7 @@ export class ResourceSampler {
           processes: lastProcesses ?? [],
           owners: diskAndProcessOwners,
         });
+      if (disk) this.lastDiskAt = now();
       let total = 0;
       let idle = 0;
       for (let index = 0; index < last.length; index++) {
