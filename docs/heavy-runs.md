@@ -158,7 +158,8 @@ The warning itself neither stops a program nor deletes a file.
 Starting and placing work and the heavy-run line do not depend on disk readings.
 
 On a Mac or Linux, the computer checks open writers every 15 seconds while free space falls below the 10 GiB floor, even when a helper loses its link to the home.
-It pauses one attributable writer with `SIGSTOP` only when the same open file gains both length and allocated bytes on every reading over at least two minutes and its allocated growth alone would use the space left within 30 minutes.
+It pauses one attributable writer with `SIGSTOP` only when the same open file grows in length at every reading over at least two minutes.
+The file’s allocated growth over that window must also be fast enough to use the space left within 30 minutes.
 An ambiguous inode, incomplete writer scan, steady tight disk, brief burst, unowned writer, app process or model client does not qualify.
 The descriptor must match a file inside the owning task’s folders on the same mounted volume.
 Only the task-relative path is sent home.

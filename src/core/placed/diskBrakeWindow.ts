@@ -118,8 +118,7 @@ export class DiskBrakeWindow {
         last &&
         at > last.at &&
         at - last.at <= DISK_BRAKE_SCAN_GAP_MS &&
-        file.sizeBytes > last.bytes &&
-        allocated > last.allocated
+        file.sizeBytes > last.bytes
           ? previous.points
           : [];
       points.push({ at, bytes: file.sizeBytes, allocated });
