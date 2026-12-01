@@ -39,6 +39,12 @@ export class DiskBrakeWindow {
       if (writer.pid === pid && writer.started === started) this.histories.delete(key);
   }
 
+  resetVolume(device: bigint): void {
+    this.previous.delete(device);
+    for (const [key, { writer }] of this.histories)
+      if (writer.device === device) this.histories.delete(key);
+  }
+
   falling(at: number, volumes: readonly VolumeSpace[]): Map<bigint, VolumeSpace> {
     const fresh = unambiguousVolumes(volumes);
     if (at <= this.at || at - this.at > DISK_BRAKE_SCAN_GAP_MS) {

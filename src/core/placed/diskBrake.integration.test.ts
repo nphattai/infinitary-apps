@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { expect, test, vi } from "vitest";
@@ -20,6 +20,7 @@ const FILE_FOLLOWER = `
   const path = process.argv[1];
   const file = fs.openSync(path, 'a+');
   fs.writeSync(file, Buffer.alloc(1048576, 48));
+  fs.fsyncSync(file);
   process.on('SIGTERM', () => {
     fs.writeFileSync(path + '.term', 'closed by SIGTERM');
     process.exit(0);
@@ -120,30 +121,31 @@ test.skipIf(!runsHere)(
         expect.objectContaining({ pid: writer.pid, started: mismatchedBirth, confirmed: false }),
       ]);
       expect(JSON.parse(readFileSync(pauseFile, "utf8")).records).toEqual([]);
-      const brake = new DiskBrake({ tasks, pauses });
+      const volume = (freeBytes: number) => ({
+        device,
+        mountIdentity: "disposable-work-volume",
+        volumeIdentity: "0".repeat(64),
+        freeBytes,
+        totalBytes: 64 * MIB,
+        location: { kind: "app-data" as const },
+      });
+      let freshBytes = 50 * MIB;
+      let stopReading: string | undefined;
+      const brake = new DiskBrake({
+        tasks,
+        pauses,
+        readStopVolume: async ({ path }) => {
+          stopReading = path;
+          return volume(freshBytes);
+        },
+      });
       const attribution = new ProcessAttribution();
       const source = async () => {
         const processes = (await readProcesses()) ?? [];
         return { processes, owners: attribution.owners(processes, processRoots.read()) };
       };
       const sample = (tick: number, freeBytes: number) =>
-        brake.sample(
-          tick * 15_000,
-          {
-            incomplete: false,
-            volumes: [
-              {
-                device,
-                mountIdentity: "disposable-work-volume",
-                volumeIdentity: "0".repeat(64),
-                freeBytes,
-                totalBytes: 64 * MIB,
-                location: { kind: "app-data" },
-              },
-            ],
-          },
-          source,
-        );
+        brake.sample(tick * 15_000, { incomplete: false, volumes: [volume(freeBytes)] }, source);
       const stopped = async () =>
         (await readProcesses())
           ?.filter((row) => ids.includes(row.pid) && row.stopped)
@@ -159,6 +161,14 @@ test.skipIf(!runsHere)(
         if (tick < 9) expect(pauses.observed()).toHaveLength(0);
       }
       expect(statSync(sparse.file).blocks).toBe(initialSparseBlocks);
+      expect(stopReading).toBe(realpathSync(writer.file));
+      expect(pauses.observed()).toEqual([]);
+      expect(await stopped()).toEqual([]);
+      freshBytes = 20 * MIB;
+      for (let tick = 10; tick <= 19; tick++) {
+        await writer.append();
+        await sample(tick, (51 - tick) * MIB);
+      }
       const first = new DiskPauses(dir).observed();
       expect(first).toEqual([
         {
@@ -170,19 +180,19 @@ test.skipIf(!runsHere)(
         },
       ]);
       await expect.poll(stopped).toEqual([writer.pid]);
-      await sample(10, 50 * MIB);
+      await sample(20, 50 * MIB);
       expect(await stopped()).toEqual([writer.pid]);
       process.kill(writer.pid, "SIGCONT");
-      for (let tick = 11; tick <= 19; tick++) {
+      for (let tick = 21; tick <= 29; tick++) {
         await writer.append();
-        await sample(tick, (58 - tick) * MIB);
-        if (tick < 19) expect(pauses.observed()).toEqual(first);
+        await sample(tick, (68 - tick) * MIB);
+        if (tick < 29) expect(pauses.observed()).toEqual(first);
       }
-      await expect.poll(stopped).toEqual([writer.pid]);
       const resumed = new DiskPauses(dir);
       const delivered = resumed.observed();
       expect(delivered.map(({ taskId }) => taskId)).toEqual(["build-task", "build-task"]);
       expect(new Set(delivered.map(({ id }) => id)).size).toBe(2);
+      await expect.poll(stopped).toEqual([writer.pid]);
       const close = await sweepLeftovers({
         taskFolder: root,
         folders: [temp],

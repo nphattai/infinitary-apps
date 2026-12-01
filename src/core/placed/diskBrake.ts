@@ -6,7 +6,7 @@ import type { DiskProcessSource } from "./diskDiagnosis";
 import { type DiskFolder, type DiskTaskFolders, diskFolders } from "./diskFolders";
 import { type DiskFile, readDiskOpenFiles } from "./diskOpenFiles";
 import type { DiskPauses } from "./diskPauses";
-import type { VolumeRead } from "./diskVolumes";
+import { type DiskPath, DiskVolumeReader, type VolumeRead, type VolumeSpace } from "./diskVolumes";
 import { type ProcessReading, readProcesses } from "./processResources";
 import { processRoots } from "./processRoots";
 import { under } from "./workingFolders";
@@ -76,6 +76,7 @@ async function corroborate(file: DiskFile, taskId: string, folders: readonly Dis
 
 export class DiskBrake {
   private readonly window: DiskBrakeWindow;
+  private readonly stopVolumeReader = new DiskVolumeReader();
   private timer?: ReturnType<typeof setTimeout>;
   private generation = 0;
   private reading = false;
@@ -87,6 +88,7 @@ export class DiskBrake {
       pauses: DiskPauses;
       tasks: () => readonly DiskTaskFolders[];
       floorBytes?: number;
+      readStopVolume?: (entry: DiskPath) => Promise<VolumeSpace | undefined>;
     },
   ) {
     this.window = new DiskBrakeWindow(options.floorBytes);
@@ -167,6 +169,8 @@ export class DiskBrake {
       const descriptors = await readDiskOpenFiles(processes, true);
       for (const writer of candidates) {
         const { pid, taskId, started, program } = writer;
+        const qualifiedVolume = falling.get(writer.device);
+        if (!qualifiedVolume) continue;
         const writers = descriptors.filter(
           ({ device, inode, write }) => write && device === writer.device && inode === writer.inode,
         );
@@ -190,6 +194,20 @@ export class DiskBrake {
             file: { root: check.root, path: check.path },
           },
           async () => {
+            const entry = { path: writer.path, location: qualifiedVolume.location };
+            const latest = await (
+              this.options.readStopVolume ?? ((path) => this.stopVolumeReader.readFresh(path))
+            )(entry);
+            // The scheduled readings establish the fall; the extra read must not show recovery.
+            if (
+              latest?.device !== qualifiedVolume.device ||
+              latest.mountIdentity !== qualifiedVolume.mountIdentity ||
+              latest.freeBytes > qualifiedVolume.freeBytes
+            ) {
+              this.window.resetVolume(qualifiedVolume.device);
+              return false;
+            }
+            if (!current()) return false;
             const rows = await readProcesses();
             return (
               !!rows &&
