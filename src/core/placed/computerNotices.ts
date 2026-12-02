@@ -88,6 +88,7 @@ export function attachComputerNotices(
   const observePauses = (computerId: string | null, label: string, sample?: DiskObservation) => {
     const pauses = sample?.disk.paused;
     if (!sample || !pauses?.length) return;
+    const recorded: string[] = [];
     for (const pause of pauses) {
       if (!tasks.get(pause.taskId)) continue;
       const once = `disk-pause:${pause.id}:floor`;
@@ -100,13 +101,15 @@ export function attachComputerNotices(
           data: { ...line, feedLine: true, diskPause: pause },
         });
       });
+      recorded.push(pause.id);
       options.notify({ once, facts: { kind: "disk-floor-paused", computerId, label, pause } });
     }
+    if (!recorded.length) return;
     feed.computerResources.acknowledgeDisk(computerId, {
       epoch: sample.epoch,
       through: sample.sequence,
       volumes: [],
-      pauses: pauses.map(({ id }) => id),
+      pauses: recorded,
     });
   };
   const lineBlocked = new LineBlocked({ finished, leftBehind, notify: options.notify });

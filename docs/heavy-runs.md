@@ -171,7 +171,8 @@ The owning crewmate can verify its identity and explicitly continue or end it in
 After an explicit continuation, another pause needs a fresh two-minute window.
 An ordinary end request alone does not let a stopped process exit.
 Closing the task checks the birth again, asks the writer to end, then continues it so it can exit.
-The computer drops the pause record after the writer is gone and keeps the unsent notice until the home acknowledges it.
+The computer drops the pause record after the writer is gone and keeps the notice until the home acknowledges it.
+The home acknowledges only notices it has recorded for the owning task. A notice whose task is not yet known stays pending without delaying other notices in the same sample.
 
 ### A look for disk space
 
