@@ -99,12 +99,12 @@ it("retains an unresolved pause beside a recorded one and delivers it once when 
     const sample = await new Promise<DiskComputerSample["sample"]>((resolve) =>
       resources.pollDisk(null, resolve),
     );
-    expect(sample).toBeDefined();
+    if (!sample) throw new Error("Expected a parsed disk observation");
     const reading = { computerId: null, label: "Worker", sample };
     observe(reading);
     if (repeat) observe(reading);
     await Promise.resolve();
-    return sample!.disk.paused;
+    return sample.disk.paused;
   };
   try {
     add(known);
