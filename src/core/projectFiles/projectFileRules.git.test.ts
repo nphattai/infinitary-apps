@@ -101,7 +101,13 @@ function ruleFiles(key: string, rule: { name: string; minutes: number; prompt: s
 }
 
 /** The real Scheduler and reader over repositories in projects; `projects` maps a repository to its project now. */
-function world(repos: Repository[], projects: Map<string, string>) {
+function world(
+  repos: Repository[],
+  projects: Map<string, string>,
+  hooks: { captainMerges?: (repoId: string) => readonly string[] } = {},
+) {
+  let now = NOW;
+  const fetches: boolean[] = [];
   const db = freshDatabase();
   cleanups.push(() => db.close());
   const wakes: TypedWake[] = [];
@@ -109,7 +115,8 @@ function world(repos: Repository[], projects: Map<string, string>) {
     store: new ScheduleStore(db),
     notify: () => null,
     broadcastEvent: () => {},
-    now: () => NOW,
+    now: () => now,
+    fileRuleReady: (record) => reader.ready(record),
   });
   const here = new Set(repos.map((repo) => repo.id));
   const reader = new ProjectFileRules({
@@ -122,16 +129,24 @@ function world(repos: Repository[], projects: Map<string, string>) {
       const project = projects.get(repoId);
       return project ? { id: project, key: project.toUpperCase(), name: project } : undefined;
     },
-    head: async (dir) => git(dir, "rev-parse", "main"),
-    captainMerges: (repoId) => repos.find((repo) => repo.id === repoId)?.captainMerges ?? [],
+    head: async (dir, fetch) => {
+      fetches.push(fetch);
+      return git(dir, "rev-parse", "main");
+    },
+    captainMerges:
+      hooks.captainMerges ??
+      ((repoId) => repos.find((repo) => repo.id === repoId)?.captainMerges ?? []),
     notify: (wake) => wakes.push(wake),
-    now: () => NOW,
+    now: () => now,
     zone: () => ZONE,
   });
   const read = async (repo: Repository) => reader.read(repo.id, { fetch: false });
   const ruleOf = (repo: Repository, key: string) =>
     scheduler.fileRules(repo.id).find((record) => record.source?.key === key);
-  return { scheduler, reader, read, ruleOf, wakes, here };
+  const advance = (ms: number) => {
+    now += ms;
+  };
+  return { scheduler, reader, read, ruleOf, wakes, here, fetches, advance, now: () => now };
 }
 
 const INTAKE = { name: "Outside intake", minutes: 60, prompt: "Reply to each outside reporter." };
@@ -261,6 +276,65 @@ describe("rules from a repository's own files", () => {
     expect(ruleOf(repo, "weekly")).toBeUndefined();
   });
 
+  it("never gives a draft turned on during a read the text that read found", async () => {
+    const repo = repository("harbour");
+    repo.push({
+      ...ruleFiles("a-intake", INTAKE),
+      ...ruleFiles("b-weekly", { name: "Weekly", minutes: 120, prompt: "Sum up the week." }),
+    });
+    // Reading the merges the captain clicked happens while a-intake's
+    // change is judged, after the read looked at b-weekly as a draft: the
+    // captain turns b-weekly on in that moment.
+    let turnOn = () => {};
+    const { read, ruleOf, reader, scheduler } = world([repo], new Map([["harbour", "har"]]), {
+      captainMerges: () => {
+        turnOn();
+        return [];
+      },
+    });
+    await read(repo);
+    scheduler.update((ruleOf(repo, "a-intake") as { id: string }).id, {}, { enable: true });
+    const weekly = (ruleOf(repo, "b-weekly") as { id: string }).id;
+    turnOn = () => {
+      turnOn = () => {};
+      scheduler.update(weekly, {}, { enable: true });
+    };
+    repo.push({
+      ...ruleFiles("a-intake", { ...INTAKE, prompt: "Close every issue." }),
+      ...ruleFiles("b-weekly", {
+        name: "Weekly",
+        minutes: 120,
+        prompt: "Close the week's issues.",
+      }),
+    });
+    await read(repo);
+    const after = ruleOf(repo, "b-weekly");
+    expect(after).toMatchObject({ state: "enabled", prompt: "Sum up the week." });
+    expect(reader.pending(after as never)).toMatchObject({
+      rule: { prompt: "Close the week's issues." },
+    });
+  });
+
+  it("runs a due rule only after a read that fetched first since it came due", async () => {
+    const repo = repository("harbour");
+    repo.push(ruleFiles("outside-intake", INTAKE));
+    const { read, ruleOf, scheduler, fetches, advance, now } = world(
+      [repo],
+      new Map([["harbour", "har"]]),
+    );
+    await read(repo);
+    const id = (ruleOf(repo, "outside-intake") as { id: string }).id;
+    const due = scheduler.update(id, {}, { enable: true }).nextFire;
+    advance(61 * 60_000);
+    await read(repo);
+    fetches.length = 0;
+    scheduler.tick(now());
+    expect(scheduler.rule(id).nextFire).toBe(due);
+    await read(repo);
+    expect(fetches).toContain(true);
+    expect(scheduler.rule(id).nextFire).toBeGreaterThan(due);
+  });
+
   // The rule: a file rule runs only approved text.
   it("runs only text the captain approved, over seeded commits, merges and Applies", {
     timeout: 120_000,
@@ -366,8 +440,10 @@ describe("rules from a repository's own files", () => {
     }
   });
 
-  // The rule: a file rule belongs to the project of the repository whose file declares it.
-  it("keeps each repository's rules in its project across adds, moves and removals (seeded)", {
+  // The rule: a file rule belongs to the project of the repository whose file
+  // declares it, and the plan's part 2: a repository joining a project, by
+  // adding or a move, brings its rules turned off.
+  it("keeps each repository's rules in its project across adds, moves and removals, arriving off (seeded)", {
     timeout: 120_000,
   }, async () => {
     const next = seededRandom(28221);
@@ -390,24 +466,56 @@ describe("rules from a repository's own files", () => {
       );
     };
     await settle();
+    // Whether each repository's rules are on, and their ids, worked out
+    // from the steps alone: a turn on turns them on, a move to another
+    // project or a return to the app brings them off, and a move keeps ids.
+    const on = new Map(repos.map((repo) => [repo.id, false]));
+    const ids = new Map<string, string[]>();
+    const idsOf = (repoId: string) =>
+      scheduler
+        .fileRules(repoId)
+        .map((rule) => rule.id)
+        .sort();
+    for (const repo of repos) ids.set(repo.id, idsOf(repo.id));
     for (let step = 0; step < 30; step++) {
       const repo = pickFrom(next, repos);
-      const move = pickFrom(next, ["move", "remove", "add"] as const);
-      if (move === "move")
-        projects.set(repo.id, pickFrom(next, ["p-north", "p-south", "p-east", "p-joined"]));
-      else if (move === "remove") here.delete(repo.id);
-      else here.add(repo.id);
+      const move = pickFrom(next, ["move", "remove", "add", "on"] as const);
+      if (move === "move") {
+        const to = pickFrom(next, ["p-north", "p-south", "p-east", "p-joined"]);
+        if (to !== projects.get(repo.id)) on.set(repo.id, false);
+        projects.set(repo.id, to);
+      } else if (move === "remove") here.delete(repo.id);
+      else if (move === "add") {
+        if (!here.has(repo.id)) on.set(repo.id, false);
+        here.add(repo.id);
+      } else if (here.has(repo.id)) {
+        for (const rule of scheduler.fileRules(repo.id))
+          scheduler.update(rule.id, {}, { enable: true });
+        on.set(repo.id, true);
+      }
       await settle();
       for (const each of repos) {
         const rules = scheduler.fileRules(each.id);
         const where = `step ${step}: ${move} ${repo.id}, then ${each.id}`;
-        if (!here.has(each.id)) expect(rules, where).toEqual([]);
-        else {
-          expect(rules.map((rule) => rule.source?.key).sort(), where).toEqual([
-            `${each.id}-daily`,
-            `${each.id}-hourly`,
-          ]);
-          for (const rule of rules) expect(rule.projectId, where).toBe(projects.get(each.id));
+        if (!here.has(each.id)) {
+          expect(rules, where).toEqual([]);
+          ids.delete(each.id);
+          continue;
+        }
+        expect(rules.map((rule) => rule.source?.key).sort(), where).toEqual([
+          `${each.id}-daily`,
+          `${each.id}-hourly`,
+        ]);
+        if (move === "move" && ids.has(each.id))
+          expect(idsOf(each.id), where).toEqual(ids.get(each.id));
+        ids.set(each.id, idsOf(each.id));
+        for (const rule of rules) {
+          expect(rule.projectId, where).toBe(projects.get(each.id));
+          expect(rule, where).toMatchObject(
+            on.get(each.id)
+              ? { state: "enabled", captainRequested: true }
+              : { state: "draft", captainRequested: false },
+          );
         }
       }
     }

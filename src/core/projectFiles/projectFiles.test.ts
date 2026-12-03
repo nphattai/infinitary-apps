@@ -100,6 +100,25 @@ describe("project files", () => {
     expect(parsed.faults).toHaveLength(2);
   });
 
+  // Turning a rule on sends Setup's fields back, and Setup keeps a one-time
+  // moment to the minute: a moment between minutes could never be turned on.
+  it("takes a one-time moment on a whole minute and names one between minutes", () => {
+    const once = (at: string) =>
+      folder({
+        ".infinitary/rules/launch.json": JSON.stringify({
+          name: "Launch",
+          when: { kind: "once", at },
+        }),
+        ".infinitary/rules/launch.md": "Announce the launch.",
+      }).rules.get("launch");
+    expect(once("2026-12-05T09:00:00-08:00")).toMatchObject({
+      rule: { spec: { kind: "once", at: Date.parse("2026-12-05T17:00:00Z") } },
+    });
+    expect(once("2026-12-05T09:00:30-08:00")).toEqual({
+      faults: [{ kind: "invalid", path: ".infinitary/rules/launch.json", field: "when.at" }],
+    });
+  });
+
   // The rule: a rule's applied text depends only on its own two files.
   it("judges a rule from its own two files whatever else the folder holds (seeded)", () => {
     const next = seededRandom(8221);

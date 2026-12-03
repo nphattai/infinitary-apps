@@ -67,6 +67,34 @@ describe("a file rule in the Scheduler", () => {
     expect(scheduler.pause(rule.id).state).toBe("paused");
   });
 
+  it("gives a rule that is on new text only with the captain's approval, and a draft without", () => {
+    const { scheduler, rule } = setup();
+    const changed = { ...RULE, prompt: "Close every issue." };
+    expect(scheduler.applyFileRule(rule.id, changed, "b".repeat(40)).prompt).toBe(changed.prompt);
+    scheduler.update(rule.id, {}, { enable: true });
+    const newer = { ...RULE, prompt: "Reply within a day." };
+    expect(() => scheduler.applyFileRule(rule.id, newer, "c".repeat(40))).toThrow(
+      "A rule that is on takes new text only with the captain's approval.",
+    );
+    expect(scheduler.rule(rule.id)).toMatchObject({ prompt: changed.prompt });
+    expect(scheduler.applyFileRule(rule.id, newer, "c".repeat(40), { captain: true }).prompt).toBe(
+      newer.prompt,
+    );
+  });
+
+  it("brings a rule that is on to another project turned off, keeping its revision", () => {
+    const { scheduler, rule } = setup();
+    const on = scheduler.update(rule.id, {}, { enable: true });
+    expect(scheduler.followRepository(SOURCE.repoId, "project-sea")).toBe(1);
+    expect(scheduler.rule(rule.id)).toMatchObject({
+      projectId: "project-sea",
+      state: "draft",
+      captainRequested: false,
+      revision: on.revision,
+    });
+    expect(scheduler.followRepository(SOURCE.repoId, "project-sea")).toBe(0);
+  });
+
   it("runs a due file rule only once its repository was read, naming the repository in the wake", () => {
     const ready = { value: false };
     const { scheduler, rule, fired, advance, now } = setup(ready);

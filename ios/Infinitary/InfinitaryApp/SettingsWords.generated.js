@@ -6353,7 +6353,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       times: array(clock).min(1),
       timeZone: string().min(1).max(64).optional()
     }),
-    strictObject({ kind: literal("once"), at: datetime({ offset: true }) })
+    strictObject({
+      kind: literal("once"),
+      // A whole minute, as Setup's form keeps it: turning the rule on sends
+      // the form's time back, and any other moment would read as an edit.
+      at: datetime({ offset: true }).refine((at) => Date.parse(at) % 6e4 === 0)
+    })
   ]);
   strictObject({
     $schema: string().optional(),

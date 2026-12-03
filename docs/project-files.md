@@ -27,7 +27,7 @@ The JSON file takes `name` and `when`, and an optional `$schema`:
 }
 ```
 
-`when` is one of every schedule Setup offers except events: `every` with `minutes`, `daily` with `times` and an optional `timeZone`, `weekly` with `days` too, and `once` with an `at` that names its offset.
+`when` is one of every schedule Setup offers except events: `every` with `minutes`, `daily` with `times` and an optional `timeZone`, `weekly` with `days` too, and `once` with an `at` that names its offset and falls on a whole minute.
 A daily or weekly rule without a time zone runs in the time zone of the computer that runs the first mate.
 The repeating floor is the app's: a rule may not run more often than every 15 minutes, and two times of one day stay 15 minutes apart.
 Each file holds at most 64 KB of UTF-8 text.
@@ -46,7 +46,7 @@ A rule belongs to the project of the repository whose file declares it, so a fil
 `ProjectFileRules` (`src/core/projectFiles/projectFileRules.ts`) reads every registered repository's folder in its folder on the computer that runs the first mate.
 It reads git's object store at the default branch's commit (`git ls-tree`, `git cat-file`), never the checked-out files, so uncommitted edits and other branches never reach a rule.
 It reads at start, once a minute when the default branch moved, and before each run of one of a repository's rules, fetching the default branch first.
-A read runs in the background and never holds up the Scheduler's tick: a due file rule waits for its repository's read since it came due (`SchedulerOptions.fileRuleReady`), then runs.
+A read runs in the background and never holds up the Scheduler's tick: a due file rule waits for a read of its repository that fetched first since it came due (`SchedulerOptions.fileRuleReady`), then runs, with what it last applied when the fetch failed.
 A repository whose folder or default branch cannot be read changes nothing: its rules keep what they last applied.
 The personal workspace has no project files.
 
@@ -88,6 +88,7 @@ The first mate hears once per default-branch commit that holds faults (the `proj
 
 A file rule belongs to the project its repository is in.
 A repository moved to another project takes its rules along, and the move card counts them with the automations that move (`moveImpact`).
+They arrive turned off with no captain behind them, as a repository joining a project brings its rules, and keep their history; the captain turns each on again in its new project.
 A repository taken off the app retires its rules with their history.
 A repository joining the app brings its rules turned off, each waiting for the captain to turn it on.
 

@@ -86,7 +86,12 @@ export const projectRuleWhenSchema = z.discriminatedUnion("kind", [
     times: z.array(clock).min(1),
     timeZone: z.string().min(1).max(64).optional(),
   }),
-  z.strictObject({ kind: z.literal("once"), at: z.iso.datetime({ offset: true }) }),
+  z.strictObject({
+    kind: z.literal("once"),
+    // A whole minute, as Setup's form keeps it: turning the rule on sends
+    // the form's time back, and any other moment would read as an edit.
+    at: z.iso.datetime({ offset: true }).refine((at) => Date.parse(at) % 60_000 === 0),
+  }),
 ]);
 export type ProjectRuleWhen = z.infer<typeof projectRuleWhenSchema>;
 

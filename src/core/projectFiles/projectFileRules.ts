@@ -65,9 +65,9 @@ export type RepositoryFaults = {
 };
 
 type Reading = {
-  /** The commit last read, and when that read finished. */
+  /** The commit last read, and when the last read that fetched first finished. */
   head?: string;
-  readAt?: number;
+  fetchedAt?: number;
   running?: Promise<void>;
   /** The read after the running one, shared by its askers; it fetches when any asker wanted it. */
   again?: { fetch: boolean; done: Promise<void> };
@@ -113,14 +113,16 @@ export class ProjectFileRules {
 
   /**
    * Whether a due rule may run (`SchedulerOptions.fileRuleReady`): its
-   * repository was read since it came due. A missing read starts now,
-   * fetching first, and the scheduler runs the rule once it finishes.
+   * repository was read, fetching first, since it came due, so a merge on
+   * the project's host is read before the run. A missing read starts now,
+   * and the scheduler runs the rule once it finishes, even when the fetch
+   * failed: the rule then runs what it last applied.
    */
   ready(record: ScheduleRecord): boolean {
     const repoId = record.source?.repoId;
     if (!repoId || !this.options.repositories().some((repo) => repo.id === repoId)) return true;
     const reading = this.readings.get(repoId);
-    if (reading?.readAt !== undefined && reading.readAt >= record.nextFire) return true;
+    if (reading?.fetchedAt !== undefined && reading.fetchedAt >= record.nextFire) return true;
     void this.read(repoId, { fetch: true }).then(() =>
       this.options.scheduler.tick(this.options.now()),
     );
@@ -195,7 +197,7 @@ export class ProjectFileRules {
         // keep what they last applied, and a due rule runs it.
       })
       .finally(() => {
-        reading.readAt = this.options.now();
+        if (ask.fetch) reading.fetchedAt = this.options.now();
         reading.running = undefined;
       });
     reading.running = run;
@@ -226,10 +228,12 @@ export class ProjectFileRules {
     // the tick that saw it go retired them.
     if (!this.options.repositories().some((each) => each.id === repoId)) return;
     const project = this.options.projectOf(repoId);
-    const records = new Map(
-      this.options.scheduler
-        .fileRules(repoId)
-        .flatMap((record) => (record.source ? [[record.source.key, record] as const] : [])),
+    // Each rule is looked up again just before its decision: the captain
+    // may turn a draft on while an earlier rule's history is read.
+    const current = (key: string) =>
+      this.options.scheduler.fileRules(repoId).find((record) => record.source?.key === key);
+    const keys = new Set(
+      this.options.scheduler.fileRules(repoId).flatMap((record) => record.source?.key ?? []),
     );
     const faults: ProjectFileFault[] = [...folder.faults];
     const pending = new Map<string, PendingFileRule>();
@@ -239,7 +243,7 @@ export class ProjectFileRules {
       return landed;
     };
     for (const [key, entry] of folder.rules) {
-      const record = records.get(key);
+      const record = current(key);
       if ("faults" in entry) {
         faults.push(...entry.faults);
         continue;
@@ -268,8 +272,9 @@ export class ProjectFileRules {
         faults.push({ kind: "invalid", path: rule.paths[0], field: "when" });
       }
     }
-    for (const [key, record] of records) {
-      if (folder.rules.has(key)) continue;
+    for (const key of keys) {
+      const record = current(key);
+      if (!record || folder.rules.has(key)) continue;
       if (record.state === "draft") this.options.scheduler.retireFileRule(record.id);
       else if (await this.approvedChange(repo.path, record, head, rulePaths(key), approved))
         this.options.scheduler.retireFileRule(record.id);

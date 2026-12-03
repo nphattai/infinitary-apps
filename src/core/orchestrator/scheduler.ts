@@ -1548,9 +1548,12 @@ export class Scheduler {
 
   /**
    * A file rule takes its file's text at `commit` (docs/project-files.md,
-   * "Which text runs"): the caller says the captain approved that text, by
-   * their own merge or their Apply, or the rule is off. Changed text is a
-   * new revision and takes back unsent deliveries; `captain` stamps the
+   * "Which text runs"): changed text reaches a rule that is on or paused
+   * only with `captain`, the caller's word that the captain approved it by
+   * their own merge or their Apply; a draft follows its file. The check
+   * sits here, at the rules' one writer, so a read that decided from an
+   * older look at a rule never runs unapproved text. Changed text is a new
+   * revision and takes back unsent deliveries; `captain` stamps the
    * captain's authority, and nothing here turns a rule on.
    */
   applyFileRule(
@@ -1564,6 +1567,8 @@ export class Scheduler {
     const now = this.now();
     const rescheduled = specKey(rule.spec) !== specKey(record.spec);
     const edited = rescheduled || rule.prompt !== record.prompt || rule.name !== record.name;
+    if (edited && record.state !== "draft" && options.captain !== true)
+      throw new Error("A rule that is on takes new text only with the captain's approval.");
     if (edited) validate(rule.spec, rule.prompt, now);
     const projectId = options.projectId ?? record.projectId;
     const next: ScheduleRecord = {
@@ -1603,14 +1608,18 @@ export class Scheduler {
 
   /**
    * Every rule a repository's file declares joins the project the
-   * repository is in now (a move, docs/fleet.md); its state and place stay.
+   * repository is in now (a move, docs/fleet.md). It arrives turned off
+   * with no captain behind it, as a rule joining a project does, and keeps
+   * its history; its unsent deliveries are taken back.
    */
   followRepository(repoId: string, projectId: string | undefined): number {
     let moved = 0;
     for (const record of this.options.store.fromRepository(repoId)) {
       if (record.projectId === projectId) continue;
       const { projectId: _was, ...rest } = record;
-      this.options.store.save(projectId ? { ...rest, projectId } : rest);
+      if (record.state !== "draft") this.recall(record.id, "paused");
+      const off: ScheduleRecord = { ...rest, state: "draft", captainRequested: false };
+      this.options.store.save(projectId ? { ...off, projectId } : off);
       moved += 1;
     }
     return moved;

@@ -7,6 +7,7 @@ import { eventScreen } from "../decisions/homeDecisions";
 import { INBOX_EVENT, INBOX_ID } from "../integrations";
 import type { Inbox } from "../integrations/providers/inbox";
 import type { IntegrationsService } from "../integrations/service";
+import { captainMergeCommits } from "../projectFiles/captainMerges";
 import { ProjectFileRules } from "../projectFiles/projectFileRules";
 import type { Runbooks } from "../runbooks/runbooks";
 import { ChangeStore } from "../storage/changeStore";
@@ -115,17 +116,7 @@ export function startHomeAutomation({
     repositories: () => repos.list().filter((repo) => repo.kind !== "personal"),
     projectOf: (repoId) => repos.projectOf(repoId),
     head: defaultBranchHead,
-    captainMerges: (repoId) =>
-      changes
-        .list()
-        .flatMap((change) =>
-          change.repoId === repoId &&
-          change.receipt?.outcome === "merged" &&
-          change.receipt.by === "captain" &&
-          change.receipt.sha
-            ? [change.receipt.sha]
-            : [],
-        ),
+    captainMerges: (repoId) => captainMergeCommits(changes.list(), repoId),
     notify: (wake) => notifyFirstmate(wake, "scheduled"),
     now,
     zone: localTimeZone,
