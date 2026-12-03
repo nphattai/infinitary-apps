@@ -266,24 +266,28 @@ async function follower(file: string, cwd: string) {
     stdio: ["pipe", "pipe", "inherit"],
     env: hostEnv(),
   });
-  await once(createInterface({ input: child.stdout }), "line", {
-    signal: AbortSignal.timeout(4000),
-  });
   const pid = child.pid;
-  if (!pid) throw new Error("The file follower did not start");
-  return {
-    pid,
-    file,
-    end: async () => {
-      if (child.exitCode !== null || child.signalCode !== null) return;
-      const exit = once(child, "exit");
-      child.kill("SIGKILL");
-      await exit;
-    },
+  const end = async () => {
+    if (!pid || child.exitCode !== null || child.signalCode !== null) return;
+    const exit = once(child, "exit");
+    child.kill("SIGKILL");
+    await exit;
   };
+  try {
+    if (!pid) throw new Error("The file follower did not start");
+    await once(createInterface({ input: child.stdout }), "line", {
+      signal: AbortSignal.timeout(4000),
+    });
+  } catch (error) {
+    await end();
+    throw error;
+  }
+  return { pid, file, end };
 }
 
 const reading = async (pid: number) => (await readProcesses())?.find((row) => row.pid === pid);
+const signalsTo = (pid: number, sent: { mock: { calls: readonly (readonly unknown[])[] } }) =>
+  sent.mock.calls.filter(([target]) => target === pid).map(([, signal]) => signal);
 
 // INF-7973: close checks a recorded writer's birth before it signals.
 test.skipIf(!runsHere)(
@@ -293,6 +297,7 @@ test.skipIf(!runsHere)(
     const temp = join(dir, "task", "temp");
     mkdirSync(temp, { recursive: true });
     const other = await follower(join(temp, "package.log"), temp);
+    const sent = vi.spyOn(process, "kill");
     try {
       const pauses = new DiskPauses(dir);
       // The record of an earlier writer whose process number `other` now holds.
@@ -309,14 +314,17 @@ test.skipIf(!runsHere)(
         ),
       ).toBe(true);
       process.kill(other.pid, "SIGCONT");
+      sent.mockClear();
       expect(await pauses.end("build-task", 600)).toEqual([
         expect.objectContaining({ pid: other.pid, outcome: "gone" }),
       ]);
+      expect(signalsTo(other.pid, sent)).toEqual([]);
       expect(existsSync(`${other.file}.term`)).toBe(false);
       const after = await reading(other.pid);
       expect(after && !after.exited && !after.stopped).toBe(true);
       expect(new DiskPauses(dir).needsReconcile()).toBe(false);
     } finally {
+      sent.mockRestore();
       await other.end();
     }
   },
@@ -330,8 +338,9 @@ test.skipIf(!runsHere)(
     const root = join(dir, "task");
     const temp = join(root, "temp");
     mkdirSync(temp, { recursive: true });
-    const writer = await follower(join(temp, "build.log"), temp);
     const real = await vi.importActual<typeof import("./processResources")>("./processResources");
+    const writer = await follower(join(temp, "build.log"), temp);
+    const sent = vi.spyOn(process, "kill");
     try {
       const started = (await reading(writer.pid))?.started;
       if (!started) throw new Error("The writer has no birth");
@@ -349,6 +358,7 @@ test.skipIf(!runsHere)(
         ),
       ).toBe(true);
       vi.mocked(readProcesses).mockResolvedValue(null);
+      sent.mockClear();
       const close = await sweepLeftovers({
         taskFolder: root,
         folders: [temp],
@@ -358,10 +368,13 @@ test.skipIf(!runsHere)(
       expect(close.programs).toEqual([
         expect.objectContaining({ pid: writer.pid, outcome: "survived" }),
       ]);
+      // A stopped program queues TERM without running its handler, so its receipt cannot show this.
+      expect(signalsTo(writer.pid, sent)).toEqual([]);
       expect(existsSync(`${writer.file}.term`)).toBe(false);
       expect(await reading(writer.pid)).toMatchObject({ started, stopped: true });
       expect(new DiskPauses(dir).needsReconcile()).toBe(true);
     } finally {
+      sent.mockRestore();
       vi.mocked(readProcesses).mockImplementation(real.readProcesses);
       await writer.end();
     }
