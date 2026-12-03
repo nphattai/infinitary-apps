@@ -106,7 +106,9 @@ test("unnamed descriptors can veto a pause but cannot qualify for one", () => {
  * growth times 15 equal to free space, is met exactly.
  */
 const SEED = 7973;
-const SEQUENCES = 500;
+const TROUBLE = [0, 0.02, 0.1];
+const ROUNDS = 200;
+const SEQUENCES = ROUNDS * TROUBLE.length;
 const READINGS = 40;
 const FLOOR_MIB = 10 * 1024;
 const SCAN_MS = 15_000;
@@ -187,15 +189,14 @@ function readings(random: ReturnType<typeof generator>, trouble: number): Readin
   return history;
 }
 
-function ruleNames(history: readonly Reading[], index: number): "no" | "yes" | "at the limit" {
-  const now = history[index];
+function ruleNames(history: readonly Reading[], now: Reading): "no" | "yes" | "at the limit" {
   const start = history.findIndex((reading) => reading.at === now.at - 2 * 60_000);
-  if (start < 0) return "no";
-  for (let k = start; k <= index; k++) {
-    const reading = history[k];
-    const before = history[k - 1];
+  const first = history[start];
+  if (!first) return "no";
+  let before = history[start - 1];
+  for (const reading of history.slice(start, history.indexOf(now) + 1)) {
+    if (!before) return "no";
     const fellBelowTheFloor =
-      before !== undefined &&
       reading.at - before.at === SCAN_MS &&
       before.mount === reading.mount &&
       before.free < FLOOR_MIB &&
@@ -203,13 +204,13 @@ function ruleNames(history: readonly Reading[], index: number): "no" | "yes" | "
     const oneNamedTaskWriter =
       reading.writes && reading.alone && reading.named && reading.owner !== undefined;
     if (!fellBelowTheFloor || !oneNamedTaskWriter || reading.allocated === undefined) return "no";
-    if (k === start) continue;
     const sameProgram =
       reading.owner?.taskId === before.owner?.taskId &&
       reading.owner?.started === before.owner?.started;
-    if (!sameProgram || reading.size <= before.size) return "no";
+    if (reading !== first && (!sameProgram || reading.size <= before.size)) return "no";
+    before = reading;
   }
-  const taken = ((now.allocated ?? 0) - (history[start].allocated ?? 0)) * 15;
+  const taken = ((now.allocated ?? 0) - (first.allocated ?? 0)) * 15;
   if (taken === now.free) return "at the limit";
   return taken > now.free ? "yes" : "no";
 }
@@ -217,35 +218,39 @@ function ruleNames(history: readonly Reading[], index: number): "no" | "yes" | "
 test(`the window names a program for a pause exactly when the floor rule holds (${SEQUENCES} sequences of ${READINGS} readings, seed ${SEED})`, () => {
   const random = generator(SEED);
   const seen = { no: 0, yes: 0, "at the limit": 0 };
-  for (let sequence = 0; sequence < SEQUENCES; sequence++) {
-    const history = readings(random, [0, 0.02, 0.1][sequence % 3]);
-    const window = new DiskBrakeWindow();
-    for (const [index, reading] of history.entries()) {
-      const falling = window.falling(reading.at, [
-        { ...volume, mountIdentity: reading.mount, freeBytes: reading.free * MIB },
-      ]);
-      const file: DiskFile = {
-        ...log,
-        program: reading.named ? log.program : "",
-        write: reading.writes,
-        sizeBytes: reading.size * MIB,
-        allocatedBytes: reading.allocated === undefined ? undefined : reading.allocated * MIB,
-      };
-      const named = window
-        .observe(
-          reading.at,
-          falling,
-          reading.alone ? [file] : [file, { ...file, pid: log.pid + 1 }],
-          new Map<number, { taskId: string; started: string }>(
-            reading.owner ? [[log.pid, reading.owner]] : [],
-          ),
-        )
-        .map(({ pid }) => pid);
-      const rule = ruleNames(history, index);
-      seen[rule]++;
-      expect(named, `sequence ${sequence}, reading ${index}`).toEqual(
-        rule === "no" ? [] : [log.pid],
-      );
+  let sequence = 0;
+  for (let round = 0; round < ROUNDS; round++) {
+    for (const trouble of TROUBLE) {
+      sequence++;
+      const history = readings(random, trouble);
+      const window = new DiskBrakeWindow();
+      for (const [index, reading] of history.entries()) {
+        const falling = window.falling(reading.at, [
+          { ...volume, mountIdentity: reading.mount, freeBytes: reading.free * MIB },
+        ]);
+        const file: DiskFile = {
+          ...log,
+          program: reading.named ? log.program : "",
+          write: reading.writes,
+          sizeBytes: reading.size * MIB,
+          allocatedBytes: reading.allocated === undefined ? undefined : reading.allocated * MIB,
+        };
+        const named = window
+          .observe(
+            reading.at,
+            falling,
+            reading.alone ? [file] : [file, { ...file, pid: log.pid + 1 }],
+            new Map<number, { taskId: string; started: string }>(
+              reading.owner ? [[log.pid, reading.owner]] : [],
+            ),
+          )
+          .map(({ pid }) => pid);
+        const rule = ruleNames(history, reading);
+        seen[rule]++;
+        expect(named, `sequence ${sequence}, reading ${index}`).toEqual(
+          rule === "no" ? [] : [log.pid],
+        );
+      }
     }
   }
   // The generated readings reach both sides of the rule and its limit.
