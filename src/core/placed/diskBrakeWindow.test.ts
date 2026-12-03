@@ -93,3 +93,161 @@ test("unnamed descriptors can veto a pause but cannot qualify for one", () => {
     windowRun(falling, fastWriter, fastWriter, log, { ...unnamed, pid: 14411 }).flat(),
   ).toEqual([]);
 });
+
+/**
+ * INF-7973's approved pause at the floor, as one rule: below the floor while
+ * free space falls, the only program named for a pause is a task's own named
+ * program that is its file's one writer, and only once the file grew at every
+ * reading of the last two minutes and that growth, kept up, would use the
+ * remaining space within 30 minutes.
+ *
+ * `ruleNames` restates that sentence over a whole generated history; the
+ * window sees one reading at a time. Readings are whole MiB so the limit,
+ * growth times 15 equal to free space, is met exactly.
+ */
+const SEED = 7973;
+const SEQUENCES = 500;
+const READINGS = 40;
+const FLOOR_MIB = 10 * 1024;
+const SCAN_MS = 15_000;
+
+type Reading = {
+  at: number;
+  mount: string;
+  free: number;
+  size: number;
+  allocated: number | undefined;
+  writes: boolean;
+  named: boolean;
+  alone: boolean;
+  owner: { taskId: string; started: string } | undefined;
+};
+
+/** A small deterministic generator (mulberry32): the same seed gives the same sequences. */
+function generator(seed: number) {
+  let state = seed >>> 0;
+  const next = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return {
+    chance: (odds: number) => next() < odds,
+    int: (below: number) => Math.floor(next() * below),
+  };
+}
+
+/**
+ * Scans 15 seconds apart starting on either side of the floor. `trouble` is
+ * how often a reading breaks one part of the rule: a missed scan, free space
+ * holding or recovering, a file that stalls, shrinks or grows without taking
+ * space, a remount, a second writer, a read-only or unnamed descriptor, an
+ * unmeasured allocation, or a program that is replaced or stops being a task's.
+ */
+function readings(random: ReturnType<typeof generator>, trouble: number): Reading[] {
+  const history: Reading[] = [];
+  let at = 0;
+  let mount = 0;
+  let free = 10_170 + 15 * random.int(12);
+  let size = 72;
+  let allocated = 72;
+  let born = 0;
+  let task = 0;
+  for (let index = 0; index < READINGS; index++) {
+    at += random.chance(trouble / 2) ? 2 * SCAN_MS : SCAN_MS;
+    if (random.chance(trouble / 4)) mount++;
+    if (random.chance(trouble)) free += 15 * (1 + random.int(4));
+    else if (!random.chance(trouble)) free -= 15 * (1 + random.int(3));
+    if (random.chance(trouble)) {
+      size = Math.ceil(size / 2);
+      allocated = Math.min(allocated, size);
+    } else if (!random.chance(trouble)) {
+      const grown = 60 + random.int(60);
+      size += grown;
+      if (!random.chance(trouble)) allocated += grown;
+    }
+    if (random.chance(trouble / 4)) born++;
+    if (random.chance(trouble / 4)) task++;
+    history.push({
+      at,
+      mount: `mount-${mount}`,
+      free,
+      size,
+      allocated: random.chance(trouble / 2) ? undefined : allocated,
+      writes: !random.chance(trouble / 2),
+      named: !random.chance(trouble / 2),
+      alone: !random.chance(trouble / 2),
+      owner: random.chance(trouble / 2)
+        ? undefined
+        : { taskId: `task-${task}`, started: `start-${born}` },
+    });
+  }
+  return history;
+}
+
+function ruleNames(history: readonly Reading[], index: number): "no" | "yes" | "at the limit" {
+  const now = history[index];
+  const start = history.findIndex((reading) => reading.at === now.at - 2 * 60_000);
+  if (start < 0) return "no";
+  for (let k = start; k <= index; k++) {
+    const reading = history[k];
+    const before = history[k - 1];
+    const fellBelowTheFloor =
+      before !== undefined &&
+      reading.at - before.at === SCAN_MS &&
+      before.mount === reading.mount &&
+      before.free < FLOOR_MIB &&
+      reading.free < before.free;
+    const oneNamedTaskWriter =
+      reading.writes && reading.alone && reading.named && reading.owner !== undefined;
+    if (!fellBelowTheFloor || !oneNamedTaskWriter || reading.allocated === undefined) return "no";
+    if (k === start) continue;
+    const sameProgram =
+      reading.owner?.taskId === before.owner?.taskId &&
+      reading.owner?.started === before.owner?.started;
+    if (!sameProgram || reading.size <= before.size) return "no";
+  }
+  const taken = ((now.allocated ?? 0) - (history[start].allocated ?? 0)) * 15;
+  if (taken === now.free) return "at the limit";
+  return taken > now.free ? "yes" : "no";
+}
+
+test(`the window names a program for a pause exactly when the floor rule holds (${SEQUENCES} sequences of ${READINGS} readings, seed ${SEED})`, () => {
+  const random = generator(SEED);
+  const seen = { no: 0, yes: 0, "at the limit": 0 };
+  for (let sequence = 0; sequence < SEQUENCES; sequence++) {
+    const history = readings(random, [0, 0.02, 0.1][sequence % 3]);
+    const window = new DiskBrakeWindow();
+    for (const [index, reading] of history.entries()) {
+      const falling = window.falling(reading.at, [
+        { ...volume, mountIdentity: reading.mount, freeBytes: reading.free * MIB },
+      ]);
+      const file: DiskFile = {
+        ...log,
+        program: reading.named ? log.program : "",
+        write: reading.writes,
+        sizeBytes: reading.size * MIB,
+        allocatedBytes: reading.allocated === undefined ? undefined : reading.allocated * MIB,
+      };
+      const named = window
+        .observe(
+          reading.at,
+          falling,
+          reading.alone ? [file] : [file, { ...file, pid: log.pid + 1 }],
+          new Map<number, { taskId: string; started: string }>(
+            reading.owner ? [[log.pid, reading.owner]] : [],
+          ),
+        )
+        .map(({ pid }) => pid);
+      const rule = ruleNames(history, index);
+      seen[rule]++;
+      expect(named, `sequence ${sequence}, reading ${index}`).toEqual(
+        rule === "no" ? [] : [log.pid],
+      );
+    }
+  }
+  // The generated readings reach both sides of the rule and its limit.
+  expect(Object.values(seen).every((count) => count > 0)).toBe(true);
+});
