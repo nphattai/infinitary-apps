@@ -1,6 +1,5 @@
 import { realpath, stat } from "node:fs/promises";
 import { relative, sep } from "node:path";
-import { hostPlatform } from "../platform";
 import { DISK_BRAKE_SCAN_MS, DiskBrakeWindow } from "./diskBrakeWindow";
 import type { DiskProcessSource } from "./diskDiagnosis";
 import { type DiskFolder, type DiskTaskFolders, diskFolders } from "./diskFolders";
@@ -24,7 +23,6 @@ function eligibility(rows: readonly ProcessReading[]) {
     row = byPid.get(row.parent)
   )
     hostFamily.add(row.parent);
-  const linux = hostPlatform() === "linux";
   return (pid: number, started: string): boolean => {
     const row = byPid.get(pid);
     if (
@@ -36,7 +34,6 @@ function eligibility(rows: readonly ProcessReading[]) {
       hostFamily.has(pid)
     )
       return false;
-    if (linux && !started.startsWith("linux:")) return false;
     let taskBranch = roots.has(pid) || groups.has(row.group);
     const seen = new Set<number>();
     for (

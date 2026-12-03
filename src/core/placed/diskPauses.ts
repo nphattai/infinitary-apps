@@ -11,7 +11,6 @@ import { type ProcessReading, readProcesses } from "./processResources";
 const savedPause = diskPauseSchema.extend({
   pid: z.number().int().min(2),
   started: z.string().min(1),
-  boot: z.string().min(1).optional(),
   localFile: z.string().min(1),
   confirmed: z.boolean(),
 });
@@ -19,21 +18,11 @@ type SavedPause = z.infer<typeof savedPause>;
 const savedState = z.object({ records: z.array(savedPause), pending: z.array(diskPauseSchema) });
 type SavedState = z.infer<typeof savedState>;
 
-function linuxBoot(): string | undefined {
-  if (hostPlatform() !== "linux") return undefined;
-  try {
-    return readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** The signal is preceded by a durable intent so a restart never strands an unrecorded stop. */
 export class DiskPauses {
   private readonly file: string;
   private readonly closing = new Set<string>();
   private readonly preparing = new Set<string>();
-  private readonly boot = linuxBoot();
   private state: SavedState | undefined;
 
   constructor(dataDir: string) {
@@ -75,12 +64,6 @@ export class DiskPauses {
     return !!this.state?.records.length;
   }
 
-  private sameBoot(record: SavedPause): boolean {
-    return hostPlatform() === "linux"
-      ? !!this.boot && record.boot === this.boot
-      : record.boot === undefined;
-  }
-
   reconcile(rows: readonly ProcessReading[] | null): void {
     const state = this.state;
     if (!rows || !state || !this.needsReconcile()) return;
@@ -90,7 +73,7 @@ export class DiskPauses {
     const records = state.records.flatMap((record) => {
       if (this.closing.has(record.taskId) || this.preparing.has(record.id)) return [record];
       const row = byPid.get(record.pid);
-      if (!this.sameBoot(record) || row?.started !== record.started || !row.stopped || row.exited) {
+      if (row?.started !== record.started || !row.stopped || row.exited) {
         changed = true;
         return [];
       }
@@ -103,23 +86,18 @@ export class DiskPauses {
   }
 
   async pause(
-    input: Omit<SavedPause, "id" | "at" | "confirmed" | "boot">,
+    input: Omit<SavedPause, "id" | "at" | "confirmed">,
     verified: (pid: number, started: string) => Promise<boolean>,
   ): Promise<boolean> {
     const state = this.state;
     if (
       !state ||
       this.closing.has(input.taskId) ||
-      (hostPlatform() === "linux" && !this.boot) ||
-      state.records.some(
-        ({ pid, started, boot }) =>
-          pid === input.pid && started === input.started && boot === this.boot,
-      )
+      state.records.some(({ pid, started }) => pid === input.pid && started === input.started)
     )
       return false;
     const candidate = savedPause.safeParse({
       ...input,
-      boot: this.boot,
       id: randomUUID(),
       at: Date.now(),
       confirmed: false,
@@ -159,21 +137,20 @@ export class DiskPauses {
   }
 
   async end(taskId: string, graceMs?: number): Promise<ProgramOutcome[]> {
-    if (hostPlatform() !== "linux" && hostPlatform() !== "darwin") return [];
+    if (hostPlatform() !== "darwin") return [];
     this.closing.add(taskId);
     try {
       const records = this.state?.records.filter((record) => record.taskId === taskId);
       if (!records?.length) return [];
       const needsBirth = records.some(
-        (record) => !record.confirmed && this.sameBoot(record) && !this.preparing.has(record.id),
+        (record) => !record.confirmed && !this.preparing.has(record.id),
       );
       const rows = needsBirth ? await readProcesses() : null;
       const recovered: DiskPause[] = [];
       const outcomes = await Promise.all(
         records.map((record): ProgramOutcome | Promise<ProgramOutcome> => {
           const holder = { pid: record.pid, name: record.program, started: record.started };
-          if (!this.sameBoot(record) || this.preparing.has(record.id))
-            return { ...holder, outcome: "gone" };
+          if (this.preparing.has(record.id)) return { ...holder, outcome: "gone" };
           if (!record.confirmed) {
             if (!rows) return { ...holder, outcome: "survived" };
             const row = rows.find(({ pid }) => pid === record.pid);

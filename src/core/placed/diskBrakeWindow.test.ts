@@ -83,7 +83,7 @@ test("a fast disk fall does not pause a slower writer and steady low space never
   expect(qualified[10]).toEqual([14410]);
 });
 
-// INF-7973 only pauses a named sole task writer. Linux can read a descriptor without its executable label.
+// INF-7973 only pauses a named sole task writer.
 test("unnamed descriptors can veto a pause but cannot qualify for one", () => {
   const falling = [10500, 10200, 9900, 9600, 9300, 9000, 8700, 8400, 8100, 7800, 7500];
   const fastWriter = [72, 372, 672, 972, 1272, 1572, 1872, 2172, 2472, 2772, 3072];

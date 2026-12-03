@@ -13,7 +13,7 @@ import { DiskPauses } from "./diskPauses";
 import { ProcessAttribution, readProcesses } from "./processResources";
 import { processRoots } from "./processRoots";
 
-const runsHere = process.platform === "darwin" || process.platform === "linux";
+const runsHere = process.platform === "darwin";
 const MIB = 1024 ** 2;
 const FILE_FOLLOWER = `
   const fs = require('node:fs');

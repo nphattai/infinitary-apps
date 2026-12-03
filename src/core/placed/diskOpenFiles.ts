@@ -1,7 +1,7 @@
 import { readdir, readFile, readlink, stat } from "node:fs/promises";
 import { basename, isAbsolute } from "node:path";
 import { hostPlatform } from "../platform";
-import { procPids, readLsof } from "./openFiles";
+import { readLsof } from "./openFiles";
 import type { ProcessReading } from "./processResources";
 
 export type DiskFile = {
@@ -75,52 +75,36 @@ function lsofFiles(text: string): DiskFile[] {
   return files;
 }
 
-async function procFiles(
-  processes: readonly ProcessReading[],
-  requireComplete: boolean,
-): Promise<DiskFile[]> {
+async function procFiles(processes: readonly ProcessReading[]): Promise<DiskFile[]> {
   const files: DiskFile[] = [];
   const uid = process.getuid?.();
   const until = performance.now() + 3_000;
-  const pids = requireComplete
-    ? await procPids()
-    : processes.filter(({ exited }) => !exited).map(({ pid }) => pid);
-  if (!pids || uid === undefined) return [];
-  const alongside = <T>(error: NodeJS.ErrnoException, fallback: T): T => {
-    if (requireComplete && error.code !== "ENOENT" && error.code !== "ESRCH") throw error;
-    return fallback;
-  };
-  for (const pid of pids) {
-    if (performance.now() >= until) return requireComplete ? [] : files;
+  for (const { pid, exited } of processes) {
+    if (performance.now() >= until) break;
+    if (exited) continue;
     const base = `/proc/${pid}`;
     // As on the Mac, do not inspect another user's open names.
-    if ((await stat(base).catch((error) => alongside(error, undefined)))?.uid !== uid) continue;
-    const descriptors = await readdir(`${base}/fd`).catch((error) =>
-      alongside(error, [] as string[]),
-    );
-    if (!descriptors.length) continue;
-    // An unreadable executable name does not make readable descriptors incomplete.
-    const executable = await readlink(`${base}/exe`).catch(() => "");
+    if ((await stat(base).catch(() => undefined))?.uid !== uid) continue;
+    const [executable, descriptors] = await Promise.all([
+      readlink(`${base}/exe`).catch(() => ""),
+      readdir(`${base}/fd`).catch(() => []),
+    ]);
+    // comm can hold a thread name rather than the executable that owns the file.
     const program = basename(executable.replace(/ \(deleted\)$/, ""));
-    if (!program && !requireComplete) continue;
+    if (!program) continue;
     for (const fd of descriptors) {
-      if (performance.now() >= until) return requireComplete ? [] : files;
+      if (performance.now() >= until) break;
       const handle = `${base}/fd/${fd}`;
-      const meta = await stat(handle, { bigint: true }).catch((error) =>
-        alongside(error, undefined),
-      );
+      const meta = await stat(handle, { bigint: true }).catch(() => undefined);
       if (!meta?.isFile() || !Number.isSafeInteger(Number(meta.size))) continue;
       const [path, info] = await Promise.all([
-        readlink(handle).catch((error) => alongside(error, "")),
-        readFile(`${base}/fdinfo/${fd}`, "utf8").catch((error) => alongside(error, "")),
+        readlink(handle).catch(() => ""),
+        readFile(`${base}/fdinfo/${fd}`, "utf8").catch(() => ""),
       ]);
-      if (!info) continue;
       const flags = /^flags:\s+([0-7]+)$/m.exec(info)?.[1];
-      if (requireComplete && !flags) return [];
-      if (!flags || (!requireComplete && !isAbsolute(path))) continue;
+      if (!isAbsolute(path) || !flags) continue;
       const access = Number.parseInt(flags, 8) & 3;
       if (access === 3) continue;
-      const allocated = Number(meta.blocks * 512n);
       files.push({
         pid,
         program,
@@ -128,7 +112,6 @@ async function procFiles(
         device: meta.dev,
         inode: meta.ino,
         sizeBytes: Number(meta.size),
-        ...(Number.isSafeInteger(allocated) && allocated >= 0 ? { allocatedBytes: allocated } : {}),
         read: access !== 1,
         write: access !== 0,
       });
@@ -156,7 +139,8 @@ export async function readDiskOpenFiles(
         : [];
     }
     case "linux":
-      return procFiles(processes, requireComplete).catch(() => []);
+      // A program here can refuse to list its open files, so no reading is complete.
+      return requireComplete ? [] : procFiles(processes);
     default:
       return [];
   }
