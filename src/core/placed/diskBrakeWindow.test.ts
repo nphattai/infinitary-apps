@@ -97,13 +97,15 @@ test("unnamed descriptors can veto a pause but cannot qualify for one", () => {
 /**
  * INF-7973's approved pause at the floor, as one rule: below the floor while
  * free space falls, the only program named for a pause is a task's own named
- * program that is its file's one writer, and only once the file grew at every
- * reading of the last two minutes and that growth, kept up, would use the
- * remaining space within 30 minutes.
+ * program that is its file's one writer, and only once two things hold over
+ * the last two minutes: the file grew in length at every reading, and the
+ * space allocated to it grew by enough that, kept up, it would alone use the
+ * remaining space within 30 minutes. Length that grows without taking space
+ * meets the first and never the second.
  *
  * `ruleNames` restates that sentence over a whole generated history; the
  * window sees one reading at a time. Readings are whole MiB so the limit,
- * growth times 15 equal to free space, is met exactly.
+ * allocated growth times 15 equal to free space, is met exactly.
  */
 const SEED = 7973;
 const TROUBLE = [0, 0.02, 0.1];
