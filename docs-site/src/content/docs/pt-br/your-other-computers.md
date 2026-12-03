@@ -1,5 +1,5 @@
 ---
-source: e3adaab4360bb2a0
+source: a9a43d6486e638ef
 title: Seus outros computadores
 description: Adicione seus outros computadores para controlar seu imediato de qualquer um deles, deixar que eles rodem o trabalho dos seus projetos e manter uma cópia que possa assumir.
 ---

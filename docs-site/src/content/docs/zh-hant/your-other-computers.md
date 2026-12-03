@@ -1,5 +1,5 @@
 ---
-source: e3adaab4360bb2a0
+source: a9a43d6486e638ef
 title: 你的其他電腦
 description: 加入你的其他電腦，從任何一台控制大副、讓它們執行專案的工作，並保留一份能接手的副本。
 ---
