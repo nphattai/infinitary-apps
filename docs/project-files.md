@@ -27,7 +27,7 @@ The JSON file takes `name` and `when`, and an optional `$schema`:
 }
 ```
 
-`when` is one of every schedule Setup offers except events: `every` with `minutes`, `daily` with `times` and an optional `timeZone`, `weekly` with `days` too, and `once` with an `at` that names its offset and falls on a whole minute.
+`when` is one of every schedule Setup offers except events: `every` with `minutes`, `daily` with `times` and an optional `timeZone`, `weekly` with `days` too, and `once` with an `at` that names its offset.
 A daily or weekly rule without a time zone runs in the time zone of the computer that runs the first mate.
 The repeating floor is the app's: a rule may not run more often than every 15 minutes, and two times of one day stay 15 minutes apart.
 Each file holds at most 64 KB of UTF-8 text.

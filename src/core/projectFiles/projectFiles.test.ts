@@ -100,9 +100,9 @@ describe("project files", () => {
     expect(parsed.faults).toHaveLength(2);
   });
 
-  // Turning a rule on sends Setup's fields back, and Setup keeps a one-time
-  // moment to the minute: a moment between minutes could never be turned on.
-  it("takes a one-time moment on a whole minute and names one between minutes", () => {
+  // Turning a rule on sends its saved moment back unchanged, so a file's
+  // one-time moment is kept to the second it names.
+  it("takes a one-time moment exactly as the file names it", () => {
     const once = (at: string) =>
       folder({
         ".infinitary/rules/launch.json": JSON.stringify({
@@ -114,8 +114,8 @@ describe("project files", () => {
     expect(once("2026-12-05T09:00:00-08:00")).toMatchObject({
       rule: { spec: { kind: "once", at: Date.parse("2026-12-05T17:00:00Z") } },
     });
-    expect(once("2026-12-05T09:00:30-08:00")).toEqual({
-      faults: [{ kind: "invalid", path: ".infinitary/rules/launch.json", field: "when.at" }],
+    expect(once("2026-12-05T09:00:30-08:00")).toMatchObject({
+      rule: { spec: { kind: "once", at: Date.parse("2026-12-05T17:00:30Z") } },
     });
   });
 
