@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { expect, test, vi } from "vitest";
@@ -12,6 +12,12 @@ import { DiskBrake } from "./diskBrake";
 import { DiskPauses } from "./diskPauses";
 import { ProcessAttribution, readProcesses } from "./processResources";
 import { processRoots } from "./processRoots";
+
+// A close test below makes one process read fail; every other read is the real one.
+vi.mock("./processResources", async (original) => {
+  const real = await original<typeof import("./processResources")>();
+  return { ...real, readProcesses: vi.fn(real.readProcesses) };
+});
 
 const runsHere = process.platform === "darwin";
 const MIB = 1024 ** 2;
@@ -253,3 +259,111 @@ test("brake deadlines do not drift with discovery latency", async () => {
     vi.useRealTimers();
   }
 });
+
+async function follower(file: string, cwd: string) {
+  const child = spawn(process.execPath, ["-e", FILE_FOLLOWER, file], {
+    cwd,
+    stdio: ["pipe", "pipe", "inherit"],
+    env: hostEnv(),
+  });
+  await once(createInterface({ input: child.stdout }), "line", {
+    signal: AbortSignal.timeout(4000),
+  });
+  const pid = child.pid;
+  if (!pid) throw new Error("The file follower did not start");
+  return {
+    pid,
+    file,
+    end: async () => {
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      const exit = once(child, "exit");
+      child.kill("SIGKILL");
+      await exit;
+    },
+  };
+}
+
+const reading = async (pid: number) => (await readProcesses())?.find((row) => row.pid === pid);
+
+// INF-7973: close checks a recorded writer's birth before it signals.
+test.skipIf(!runsHere)(
+  "close leaves alone a program that holds a paused writer's process number",
+  async () => {
+    const dir = scratchDir("infinitary-disk-pause-number-");
+    const temp = join(dir, "task", "temp");
+    mkdirSync(temp, { recursive: true });
+    const other = await follower(join(temp, "package.log"), temp);
+    try {
+      const pauses = new DiskPauses(dir);
+      // The record of an earlier writer whose process number `other` now holds.
+      expect(
+        await pauses.pause(
+          {
+            pid: other.pid,
+            started: "Tue Dec  1 11:06:54 2026",
+            taskId: "build-task",
+            program: "node",
+            localFile: other.file,
+          },
+          async () => true,
+        ),
+      ).toBe(true);
+      process.kill(other.pid, "SIGCONT");
+      expect(await pauses.end("build-task", 600)).toEqual([
+        expect.objectContaining({ pid: other.pid, outcome: "gone" }),
+      ]);
+      expect(existsSync(`${other.file}.term`)).toBe(false);
+      const after = await reading(other.pid);
+      expect(after && !after.exited && !after.stopped).toBe(true);
+      expect(new DiskPauses(dir).needsReconcile()).toBe(false);
+    } finally {
+      await other.end();
+    }
+  },
+);
+
+// INF-7973: a writer the close cannot verify is reported with the leftovers, and its record stays.
+test.skipIf(!runsHere)(
+  "a paused writer the close cannot verify is reported and stays recorded",
+  async () => {
+    const dir = scratchDir("infinitary-disk-pause-unread-");
+    const root = join(dir, "task");
+    const temp = join(root, "temp");
+    mkdirSync(temp, { recursive: true });
+    const writer = await follower(join(temp, "build.log"), temp);
+    const real = await vi.importActual<typeof import("./processResources")>("./processResources");
+    try {
+      const started = (await reading(writer.pid))?.started;
+      if (!started) throw new Error("The writer has no birth");
+      const pauses = new DiskPauses(dir);
+      expect(
+        await pauses.pause(
+          {
+            pid: writer.pid,
+            started,
+            taskId: "build-task",
+            program: "node",
+            localFile: writer.file,
+          },
+          async () => true,
+        ),
+      ).toBe(true);
+      vi.mocked(readProcesses).mockResolvedValue(null);
+      const close = await sweepLeftovers({
+        taskFolder: root,
+        folders: [temp],
+        endDiskPauses: () => pauses.end("build-task", 600),
+      });
+      vi.mocked(readProcesses).mockImplementation(real.readProcesses);
+      expect(close.programs).toEqual([
+        expect.objectContaining({ pid: writer.pid, outcome: "survived" }),
+      ]);
+      expect(existsSync(`${writer.file}.term`)).toBe(false);
+      expect(await reading(writer.pid)).toMatchObject({ started, stopped: true });
+      expect(new DiskPauses(dir).needsReconcile()).toBe(true);
+    } finally {
+      vi.mocked(readProcesses).mockImplementation(real.readProcesses);
+      await writer.end();
+    }
+  },
+);
