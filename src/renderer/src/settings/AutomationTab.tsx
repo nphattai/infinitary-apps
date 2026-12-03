@@ -414,7 +414,10 @@ function Header({
                 </span>
               </span>
             )}
-            {!rule.captainRequested && <span>· {m.settingsAutomationSetUpByFirstMate()}</span>}
+            {/* A rule from a repository's files names its file in Setup instead. */}
+            {!rule.captainRequested && !rule.source && (
+              <span>· {m.settingsAutomationSetUpByFirstMate()}</span>
+            )}
           </div>
         )}
       </div>
