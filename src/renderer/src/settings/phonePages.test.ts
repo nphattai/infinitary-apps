@@ -204,3 +204,44 @@ describe("the phone's page of an event rule that says what it waits for", () => 
     expect(review?.save).toMatchObject({ enable: true, spec: { waitsFor: WAITS_FOR } });
   });
 });
+
+/**
+ * A draft from a repository's files was not set up by the first mate, so its
+ * page names its file and never says it was (docs/project-files.md, "In
+ * Settings and on the phone"). Fixture: a rule as the home lists a file
+ * rule's draft, parsed by the published schema.
+ */
+describe("the phone's page of a draft from a repository's files", () => {
+  it("names its file and commit, and does not say the first mate set it up", () => {
+    const rule = automationRuleSchema.parse({
+      id: "rule_weekly",
+      name: "Weekly summary",
+      state: "draft",
+      spec: { kind: "weekly", days: [5], hour: 16, minute: 0, timeZone: "America/Los_Angeles" },
+      prompt: "Sum up what merged this week and what still waits.",
+      revision: 1,
+      nextFire: null,
+      lastFired: null,
+      captainRequested: false,
+      when: "Fridays at 4:00 PM",
+      source: {
+        repoId: "repo-harbour",
+        repository: "harbour",
+        json: ".infinitary/rules/weekly-summary.json",
+        md: ".infinitary/rules/weekly-summary.md",
+        commit: "35d8cfbed0331dcbd0768a72b2d3a3e616ba5291",
+      },
+    });
+    const { notes } = automationRulePage({
+      rule,
+      dates: [],
+      runs: [],
+      projects: [],
+      integrations: null,
+      home: "Studio",
+      now: NOW,
+    });
+    expect(notes).toContain("From harbour/.infinitary/rules/weekly-summary.md at 35d8cfb");
+    expect(notes).not.toContain(m.settingsPhoneByFirstMate());
+  });
+});

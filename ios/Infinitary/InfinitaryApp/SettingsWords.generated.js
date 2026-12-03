@@ -21121,7 +21121,8 @@ ${events}` : prompt;
         ...rule.failing ? automationLooksFailingWords(rule.failing) : [],
         ...rule.stopped ? [PHONE_SETTINGS_WORDS.stoppedThere(rule.stopped, home)] : [],
         ...rule.state === "draft" && !rule.stopped ? [AUTOMATION_SHEET_WORDS.draftNote] : [],
-        ...rule.captainRequested ? [] : [PHONE_SETTINGS_WORDS.byFirstMate],
+        // A rule from a repository's files names its file below instead.
+        ...rule.captainRequested || rule.source ? [] : [PHONE_SETTINGS_WORDS.byFirstMate],
         ...fileNotes(rule)
       ],
       facts: [
