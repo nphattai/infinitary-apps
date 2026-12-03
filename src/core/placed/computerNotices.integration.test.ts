@@ -25,6 +25,12 @@ const pauses = ["installer", "archive", "export"].map(
     file: { path: `${taskId}.log`, root: "temp" },
   }),
 );
+function pauseAt(slot: number): DiskPause {
+  const pause = pauses[slot];
+  if (!pause) throw new Error(`No fixture pause at ${slot}`);
+  return pause;
+}
+const nothingLeftBehind = async () => ({ stops: [], programs: [], runs: [], kept: [] });
 
 function home() {
   const db = freshDatabase();
@@ -43,7 +49,8 @@ function home() {
 
 it("retains an unresolved pause beside a recorded one and delivers it once when its task appears", async () => {
   // Captain's acknowledgment repair: a matching home record, not receipt of the sample, permits acknowledgment.
-  const [known, delayed] = pauses;
+  const known = pauseAt(0);
+  const delayed = pauseAt(1);
   const { db, tasks, inbox, events, add } = home();
   const folder = mkdtempSync(join(tmpdir(), "pause-receipt-"));
   mkdirSync(join(folder, "disk"));
@@ -56,7 +63,12 @@ it("retains an unresolved pause beside a recorded one and delivers it once when 
   const receipts: (DiskReceipt | undefined)[] = [];
   const resources = new ComputerResources({
     local: {
-      read: async () => ({ status: "unknown", epoch, sequence: ++sequence }),
+      read: async () => ({
+        status: "unknown",
+        reason: "unavailable",
+        epoch,
+        sequence: ++sequence,
+      }),
       readDisk: async (...args) => {
         const [receipt] = resourceOrders[DISK_ORDER].request.parse(
           args.filter((arg) => arg !== undefined),
@@ -89,7 +101,7 @@ it("retains an unresolved pause beside a recorded one and delivers it once when 
     {
       tasks,
       inbox,
-      here: { list: () => [] },
+      here: { list: nothingLeftBehind },
       work: { ask: async () => undefined, inReach: () => false, takesCurrentWork: () => false },
       notify: (wake) => inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, "scheduled"),
       broadcast: () => {},
@@ -173,21 +185,21 @@ it("acknowledges exactly the recorded subset across bounded mixed-sample orders"
         {
           tasks,
           inbox,
-          here: { list: () => [] },
+          here: { list: nothingLeftBehind },
           work: { ask: async () => undefined, inReach: () => false, takesCurrentWork: () => false },
           notify: (wake) => inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, "scheduled"),
           broadcast: () => {},
         },
       );
       for (const [index, order] of orders.entries()) {
-        const pending = order.map((slot) => pauses[slot]);
+        const pending = order.map((slot) => pauseAt(slot));
         const sample = {
           epoch,
           sequence: index + 1,
           disk: { incomplete: false, volumes: [], paused: pending },
         };
         observe({ computerId: null, label: "Worker", sample });
-        const expected = order.filter((slot) => mask & (1 << slot)).map((slot) => pauses[slot].id);
+        const expected = order.filter((slot) => mask & (1 << slot)).map((slot) => pauseAt(slot).id);
         expect(receiptIds.splice(0)).toEqual(expected.length ? [expected] : []);
       }
     } finally {
