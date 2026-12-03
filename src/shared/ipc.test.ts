@@ -491,6 +491,7 @@ describe("ipc contract", () => {
       "inf:auth:cancel",
       "inf:auth:prompt-reply",
       "inf:auth:providers",
+      "inf:automation:apply",
       "inf:automation:delete",
       "inf:automation:history",
       "inf:automation:kept",

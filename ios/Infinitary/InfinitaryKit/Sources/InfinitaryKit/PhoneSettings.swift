@@ -178,6 +178,14 @@ import Observation
         }
     }
 
+    /// Applies a project file's change to its rule at the commit the page showed (docs/project-files.md, "Apply").
+    public func applyRule(_ id: String, _ commit: String) async {
+        await change(id) {
+            _ = try await self.session.request(.automationApply, args: [id, commit], as: PhoneJSON.self)
+            await self.readAutomation()
+        }
+    }
+
     public func pauseAll() async {
         await change("pause-all") {
             _ = try await self.session.request(.automationPauseAll, as: PhoneJSON.self)

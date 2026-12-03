@@ -107,6 +107,15 @@ INF-6664 piece 2: while a runbook that is on names the `heartbeat` wake (the bui
 - What the first mate does with a beat is in the runbook's guide: act on a row whose next move is already its own, a held or linked row whose end has happened included, ask the captain once on one card when only they can move it and something changed since they decided, such as a wait only they can end, or leave it; a beat gives no new permission.
   A part the app already asked about on its own card, such as the last-part card (`card-last-part-<task>`, `docs/report-sort.md`, "The last part the captain stopped"), counts as asked, so a beat never asks about it again.
 
+## A rule from the project file
+
+A repository may declare rules in its own `.infinitary` folder, read from its default branch (`docs/project-files.md`).
+Each is a rule of the project the repository is in, with `source` naming its repository, files and commit.
+It arrives as a draft with no captain behind it and runs only text the captain approved: through a merge they clicked, or Apply on a change that waits.
+Its name, schedule, prompt and project change only in its files: `automation-edit` refuses a change to them, naming the files, and `automation-delete` and `cancel_schedule` refuse to delete it.
+Turning it on, pausing and resuming work as for any rule; `automation-apply` takes a waiting change, and is the captain's alone.
+Its runs keep the commit they took their text from, and the first mate's prompt for a run names the repository, the file and that commit.
+
 ## A task closes
 
 The app's own tasks tell one event an event rule can listen for beside the integrations' (`taskEvents` in `src/core/orchestrator/taskEvents.ts`): `tasks/task_closed`, "A task closes", with a required `task` filter naming the task by key or id.

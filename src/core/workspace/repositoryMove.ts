@@ -169,7 +169,9 @@ export type MoveImpact = {
 /**
  * What a move of repositories takes along (INF-5005), read before anything
  * is written: the tasks that join (`TaskService.tasksJoining`) and how many
- * automations are about a project it empties.
+ * automations move: those about a project it empties, and the rules a
+ * moving repository's own files declare (docs/project-files.md), which
+ * follow their repository from a project that stays.
  */
 export function moveImpact(
   move: RepositoryMove,
@@ -179,16 +181,22 @@ export function moveImpact(
       repos: RepositoryMove["repos"];
     }) => readonly { key: string; title: string; status: string }[];
     automationsAbout: (projectId: string) => number;
+    fileRulesOf?: (repoId: string) => number;
   },
 ): MoveImpact {
+  const emptied = new Set(
+    move.sources.filter((source) => source.empties).map((source) => source.id),
+  );
   return {
     tasks: reach.tasksJoining({
       sources: move.sources.map((source) => ({ projectId: source.id, whole: source.empties })),
       repos: move.repos,
     }),
-    automations: move.sources
-      .filter((source) => source.empties)
-      .reduce((sum, source) => sum + reach.automationsAbout(source.id), 0),
+    automations:
+      [...emptied].reduce((sum, projectId) => sum + reach.automationsAbout(projectId), 0) +
+      move.repos
+        .filter((repo) => !emptied.has(repo.from))
+        .reduce((sum, repo) => sum + (reach.fileRulesOf?.(repo.id) ?? 0), 0),
   };
 }
 

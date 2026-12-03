@@ -28,6 +28,7 @@ import { migrateChanges } from "./migrateChanges";
 import { migrateGpt6Slots, migrateModelSlots } from "./migrateModelSlots";
 import { migrateOngoingWork } from "./migrateOngoingWork";
 import { stampPlanChainTicks } from "./planChainTicks";
+import { addProjectFileRuleColumns } from "./projectFileMigration";
 import { moveReleaseWaitsToTags } from "./releaseWaitMigration";
 import { retireKeepOpen } from "./retireKeepOpen";
 import {
@@ -1667,6 +1668,8 @@ export const MIGRATIONS: readonly Migration[] = [
   // Plan chains saved before the careful review ticks take the tick reading
   // once (docs/saved-data-compatibility.md); its own comment says what and how to undo it.
   stampPlanChainTicks,
+  // A rule from a project's own files (docs/project-files.md); its own comment says what and how to undo it.
+  addProjectFileRuleColumns,
 ];
 
 /**

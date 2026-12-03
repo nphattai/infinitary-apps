@@ -16,6 +16,7 @@ import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, GroupedChecks, IconButton, Input } from "../design";
 import { focusWithRing } from "../design/focus";
+import { FileRulePending, FileRuleSource } from "./AutomationFileRule";
 import {
   Facts,
   FIELD_STYLE,
@@ -43,6 +44,19 @@ import {
   weekdayToggles,
 } from "./automationWords";
 import { ROW_GAP, SettingError } from "./settingRows";
+
+/** The fields as one group a rule from a project file reads but never edits. */
+const FIELDS_STYLE: React.CSSProperties = {
+  border: 0,
+  padding: 0,
+  margin: 0,
+  minWidth: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: ROW_GAP,
+};
+/** A file rule's fields: dimmed so they read as not editable, less than a disabled control's 0.4 so the text stays readable. */
+const READ_ONLY_FIELDS_STYLE: React.CSSProperties = { ...FIELDS_STYLE, opacity: 0.6 };
 
 /** The next dates the schedule makes, read for the spec they were read for. */
 export type Dates = { key: string; dates: number[]; refused?: string };
@@ -138,6 +152,8 @@ export function AutomationSetup({
   // A stopped rule saves unchanged to listen to what is picked under When.
   const changed = JSON.stringify(form) !== JSON.stringify(initial);
   const saveable = drafting || changed || rule?.stopped !== undefined;
+  // A rule from a repository's files changes only in that file (docs/project-files.md).
+  const fromFile = rule?.source !== undefined;
   const set = <K extends keyof RuleForm>(key: K, value: RuleForm[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     setReview(null);
@@ -263,95 +279,106 @@ export function AutomationSetup({
       }}
       style={{ display: "flex", flexDirection: "column", gap: ROW_GAP }}
     >
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
-          gap: "var(--space-3)",
-        }}
-      >
+      {rule && fromFile && (
+        <>
+          <FileRuleSource rule={rule} />
+          <FileRulePending
+            rule={rule}
+            onApplied={(applied) => (applied ? onSaved(applied) : onDeleted())}
+          />
+        </>
+      )}
+      <fieldset disabled={fromFile} style={fromFile ? READ_ONLY_FIELDS_STYLE : FIELDS_STYLE}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
+            gap: "var(--space-3)",
+          }}
+        >
+          <div style={FIELD_STYLE}>
+            <label htmlFor="automation-name" style={LABEL_STYLE}>
+              {m.settingsAutomationName()}
+            </label>
+            <Input
+              ref={nameRef}
+              id="automation-name"
+              value={form.name}
+              maxLength={80}
+              placeholder={m.settingsAutomationNamePlaceholder()}
+              onChange={(event) => set("name", event.target.value)}
+            />
+          </div>
+          <div style={FIELD_STYLE}>
+            <label htmlFor="automation-project" style={LABEL_STYLE}>
+              {m.settingsAutomationProject()}
+            </label>
+            <select
+              id="automation-project"
+              value={form.projectId}
+              onChange={(event) => set("projectId", event.target.value)}
+              style={SELECT_STYLE}
+            >
+              <option value="">{m.settingsAutomationNoProject()}</option>
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+              {form.projectId && !projects.some((project) => project.id === form.projectId) && (
+                <option value={form.projectId}>{m.settingsAutomationRemovedProject()}</option>
+              )}
+            </select>
+          </div>
+        </div>
+        <When
+          form={form}
+          setForm={(next) => {
+            setForm(next);
+            setReview(null);
+          }}
+          set={set}
+          listenable={listenable}
+          listened={listened}
+          where={where}
+          calendar={calendar}
+          caption={caption}
+        />
         <div style={FIELD_STYLE}>
-          <label htmlFor="automation-name" style={LABEL_STYLE}>
-            {m.settingsAutomationName()}
+          <label htmlFor="automation-prompt" style={LABEL_STYLE}>
+            {m.settingsAutomationPrompt()}
           </label>
-          <Input
-            ref={nameRef}
-            id="automation-name"
-            value={form.name}
-            maxLength={80}
-            placeholder={m.settingsAutomationNamePlaceholder()}
-            onChange={(event) => set("name", event.target.value)}
+          <textarea
+            id="automation-prompt"
+            ref={promptRef}
+            value={form.prompt}
+            rows={4}
+            placeholder={m.settingsAutomationPromptPlaceholder()}
+            onChange={(event) => set("prompt", event.target.value)}
+            style={TEXTAREA_STYLE}
+          />
+          <DetailButtons
+            details={scheduleDetailsFor(form.kind)}
+            onInsert={(token) => insertDetail(token)}
           />
         </div>
-        <div style={FIELD_STYLE}>
-          <label htmlFor="automation-project" style={LABEL_STYLE}>
-            {m.settingsAutomationProject()}
-          </label>
-          <select
-            id="automation-project"
-            value={form.projectId}
-            onChange={(event) => set("projectId", event.target.value)}
-            style={SELECT_STYLE}
-          >
-            <option value="">{m.settingsAutomationNoProject()}</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-            {form.projectId && !projects.some((project) => project.id === form.projectId) && (
-              <option value={form.projectId}>{m.settingsAutomationRemovedProject()}</option>
-            )}
-          </select>
-        </div>
-      </div>
-      <When
-        form={form}
-        setForm={(next) => {
-          setForm(next);
-          setReview(null);
-        }}
-        set={set}
-        listenable={listenable}
-        listened={listened}
-        where={where}
-        calendar={calendar}
-        caption={caption}
-      />
-      <div style={FIELD_STYLE}>
-        <label htmlFor="automation-prompt" style={LABEL_STYLE}>
-          {m.settingsAutomationPrompt()}
-        </label>
-        <textarea
-          id="automation-prompt"
-          ref={promptRef}
-          value={form.prompt}
-          rows={4}
-          placeholder={m.settingsAutomationPromptPlaceholder()}
-          onChange={(event) => set("prompt", event.target.value)}
-          style={TEXTAREA_STYLE}
-        />
-        <DetailButtons
-          details={scheduleDetailsFor(form.kind)}
-          onInsert={(token) => insertDetail(token)}
-        />
-      </div>
-      <details data-automation-preview style={{ fontSize: "var(--text-sm)" }}>
-        <summary style={{ cursor: "pointer", width: "fit-content", color: "var(--fg-2)" }}>
-          {m.settingsAutomationPreview()}
-        </summary>
-        <div style={{ marginTop: "var(--space-2)" }}>
-          <PreviewBody
-            spec={spec}
-            prompt={form.prompt}
-            shown={shown}
-            projectId={form.projectId || undefined}
-            listened={listened}
-            projects={projects}
-            where={where}
-          />
-        </div>
-      </details>
+        <details data-automation-preview style={{ fontSize: "var(--text-sm)" }}>
+          <summary style={{ cursor: "pointer", width: "fit-content", color: "var(--fg-2)" }}>
+            {m.settingsAutomationPreview()}
+          </summary>
+          <div style={{ marginTop: "var(--space-2)" }}>
+            <PreviewBody
+              spec={spec}
+              prompt={form.prompt}
+              shown={shown}
+              projectId={form.projectId || undefined}
+              listened={listened}
+              projects={projects}
+              where={where}
+            />
+          </div>
+        </details>
+      </fieldset>
       <SettingError error={error} />
       <div
         style={{
@@ -375,11 +402,13 @@ export function AutomationSetup({
             >
               {m.settingsAutomationEnable()}
             </Button>
-            <Button type="submit" variant="secondary" disabled={busy} data-automation-save>
-              {m.settingsAutomationSaveDraft()}
-            </Button>
+            {!fromFile && (
+              <Button type="submit" variant="secondary" disabled={busy} data-automation-save>
+                {m.settingsAutomationSaveDraft()}
+              </Button>
+            )}
           </>
-        ) : (
+        ) : fromFile ? null : (
           <>
             <Button
               type="submit"
@@ -408,6 +437,7 @@ export function AutomationSetup({
         )}
         <span style={{ flex: 1 }} />
         {rule &&
+          !fromFile &&
           (confirmDelete ? (
             <DeleteForGood
               busy={busy}

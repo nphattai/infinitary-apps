@@ -15,6 +15,7 @@ function impactOf(services: Pick<MoveServices, "tasks" | "scheduler">, move: Rep
     tasksJoining: (joining) => services.tasks.tasksJoining(joining),
     automationsAbout: (projectId) =>
       services.scheduler.rules().filter((rule) => rule.projectId === projectId).length,
+    fileRulesOf: (repoId) => services.scheduler.fileRules(repoId).length,
   });
 }
 
@@ -49,6 +50,8 @@ export function moveRepositories(
       const project = services.repos.applyMove(move);
       for (const source of move.sources)
         if (source.empties) services.scheduler.moveProject(source.id, project.id);
+      // A repository's own rules belong to the project it is in (docs/project-files.md).
+      for (const repo of move.repos) services.scheduler.followRepository(repo.id, project.id);
       joined = project;
       return project;
     },

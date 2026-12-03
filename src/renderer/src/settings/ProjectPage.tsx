@@ -38,6 +38,7 @@ import { BatchHoldPanel, BatchWaitPanel } from "./BatchHoldPanel";
 import { FIRSTMATE_SELECT_STYLE } from "./GeneralTab";
 import { MoveRepository } from "./MoveRepository";
 import { ProjectCostLimit } from "./ProjectCostLimit";
+import { ProjectFileFaults } from "./ProjectFileFaults";
 import { ProjectTags } from "./ProjectTags";
 import { PROJECT_COST_WORDS } from "./projectCostWords";
 import type { GroupProject, ProjectEntry } from "./projectGroups";
@@ -176,6 +177,7 @@ export function ProjectPage({
             .join(" · ")}
         </span>
       </div>
+      {!personal && <ProjectFileFaults repoIds={members.map((repo) => repo.id)} />}
       {personal ? (
         <Box data={chosen.id}>
           <RepositorySettings

@@ -3,14 +3,7 @@ import { z } from "zod";
 import type { AccountView } from "./accounts";
 import { ambientLines } from "./ambientActions";
 import { appearanceLines } from "./appearanceActions";
-import {
-  type AutomationList,
-  type AutomationRule,
-  automationSpecSchema,
-  automationStandingStartsSchema,
-  scheduleDetailsWords,
-} from "./automation";
-import { automationValue } from "./automationActionValue";
+import { automationLines } from "./automationActions";
 import { type BatchAnswer, batchAnswerSchema } from "./batches";
 import { shortCommit } from "./buildIdentity";
 import { type AppCostLimitView, costLimitSchema, formatUsd } from "./costLimit";
@@ -274,14 +267,6 @@ function cardSlug(id: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
-function automationRule(current: unknown, id: unknown): AutomationRule {
-  const list = current as AutomationList;
-  if (list.state === "unavailable") throw new Error(list.reason);
-  const rule = list.rules.find((entry) => entry.id === id);
-  if (!rule) throw new Error(`No automation ${id}. Its id is in this action's current value.`);
-  return rule;
-}
-const automationIdSchema = z.string().trim().min(1).max(64);
 function presence(field: "startAtLogin" | "showInDock", label: string): ActionLine {
   return {
     area: "general",
@@ -1581,101 +1566,7 @@ const actionLines = {
     readValue: (current) => ({ collapsedPanels: (current as Layout).collapsedPanels }),
     done: (v) => `${v.surface} ${v.collapsed ? "collapsed" : "expanded"}`,
   },
-  // Settings → Automation's own changes (docs/automation.md, "One owner").
-  // The words are the Scheduler's, and the trail is the dispatcher's.
-  "automation-edit": {
-    fields: ["id", "name", "spec", "prompt", "projectId", "standingStarts", "enable", "reconnect"],
-    area: "automation",
-    tier: "asked",
-    change: "inf:automation:save",
-    current: "inf:automation:list",
-    value: z.strictObject({
-      id: automationIdSchema,
-      name: z.string().max(80).optional(),
-      spec: automationSpecSchema.optional(),
-      prompt: z.string().trim().min(1).optional(),
-      projectId: z.string().min(1).nullable().optional(),
-      standingStarts: automationStandingStartsSchema.optional(),
-      enable: z.boolean().optional(),
-      reconnect: z.literal(true).optional(),
-    }),
-    line: `Edit one automation by id when asked: its name, spec, prompt or projectId (null takes it off); what you leave out stays. standingStarts is the captain's standing answer to offers to start work that readers of its runs propose, by kind: reproduce or plan, each "start" (file and start the step) or "later" (file it to wait on request), with no Build row; it replaces the answers the rule had, a kind left out asks again, and {} clears them. enable true turns a draft or a paused one on. reconnect true has an event rule that waits (stopped) listen to what its integration's id is connected to now. ${scheduleDetailsWords()} Its current value is the app's record of each rule: lastFired is when it last ran (null if never), and failing says since when an event rule's every look has failed; app_state read automation.history with its id lists its recent runs.`,
-    toRequest: (v, current) => {
-      const rule = automationRule(current, v.id);
-      const projectId =
-        v.projectId === undefined ? rule.projectId : ((v.projectId as string | null) ?? undefined);
-      return [
-        {
-          id: rule.id,
-          name: (v.name as string | undefined) ?? rule.name ?? "",
-          spec: v.spec ?? rule.spec,
-          prompt: (v.prompt as string | undefined) ?? rule.prompt,
-          ...(projectId ? { projectId } : {}),
-          ...(v.standingStarts ? { standingStarts: v.standingStarts } : {}),
-          ...(v.enable === true ? { enable: true } : {}),
-          ...(v.reconnect === true ? { reconnect: true } : {}),
-        },
-      ];
-    },
-    readValue: (current) => automationValue(current),
-    done: (v) => String(v.text),
-  },
-  "automation-state": {
-    area: "automation",
-    tier: "judgment",
-    change: "inf:automation:state",
-    current: "inf:automation:list",
-    value: z.strictObject({ id: automationIdSchema, change: z.enum(["pause", "resume"]) }),
-    line: "Pause or resume one automation by id on your own judgment: a paused one sends nothing, and its unsent prompts are taken back. A draft turns on only through automation-edit.",
-    toRequest: (v, current) => {
-      const rule = automationRule(current, v.id);
-      if (v.change === "resume" && rule.state === "draft")
-        throw new Error(
-          "This automation is a draft: turn it on with automation-edit, enable true.",
-        );
-      return [rule.id, v.change];
-    },
-    readValue: (current) => automationValue(current, true),
-    done: (v) => String(v.text),
-  },
-  "automation-pause-all": {
-    area: "automation",
-    tier: "judgment",
-    change: "inf:automation:pause-all",
-    current: "inf:automation:list",
-    value: z.strictObject({}),
-    line: "Pause every running automation at once on your own judgment; drafts and paused ones stay as they are.",
-    toRequest: () => [],
-    readValue: (current) => automationValue(current, true),
-    done: (v) => String(v.text),
-  },
-  // A rule's notes are the captain's to change in Settings and its runs'
-  // crewmates' by file (docs/automation.md, "A rule's notes"); never the
-  // first mate's.
-  "automation-notes": {
-    area: "automation",
-    tier: "yours",
-    // A notes save changes nothing the list reads back, so it always trails.
-    alwaysTrail: true,
-    change: "inf:automation:notes-save",
-    current: "inf:automation:list",
-    value: z.strictObject({ id: automationIdSchema, text: z.string() }),
-    line: "An automation's notes change only in Settings or by its run's crewmate.",
-    toRequest: (v, current) => [automationRule(current, v.id).id, v.text],
-    readValue: (current) => automationValue(current, true),
-    done: (v) => String(v.text),
-  },
-  "automation-delete": {
-    area: "automation",
-    tier: "judgment",
-    change: "inf:automation:delete",
-    current: "inf:automation:list",
-    value: z.strictObject({ id: automationIdSchema }),
-    line: "Delete one automation and its run history by id on your own judgment, as cancel_schedule does.",
-    toRequest: (v, current) => [automationRule(current, v.id).id],
-    readValue: (current) => automationValue(current, true),
-    done: (v) => String(v.text),
-  },
+  ...automationLines,
   // Kept running's Remove (docs/leftover-programs.md, "Kept running"): a job
   // the captain asked to keep past its task's close, removed on the
   // computer it runs on by the command its crewmate recorded.

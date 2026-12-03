@@ -140,6 +140,7 @@ export const PANEL_CHANGES = {
   "automation-pause-all": true,
   "automation-notes": ["crew-only", "An automation's notes are written by its run's crewmate"],
   "automation-delete": ["destructive", "Deletes an automation and its run history"],
+  "automation-apply": ["consent", "Applies a project file's change the captain looked at"],
   "kept-job-remove": ["destructive", "Runs a kept job's remove"],
   "device-change-address": ["other-computer", "Changes how this computer reaches another"],
   "home-move": ["other-computer", "Moves the first mate's whole record to another computer"],

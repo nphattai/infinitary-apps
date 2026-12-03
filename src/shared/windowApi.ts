@@ -392,6 +392,8 @@ export type FirstmateApi = {
     save: (rule: AutomationSave) => Promise<AutomationRule>;
     /** Pause, or resume at the next future occurrence. */
     setState: (id: string, change: "pause" | "resume") => Promise<AutomationRule>;
+    /** Apply a file rule's waiting change at the commit shown; null once it removed the rule. */
+    apply: (id: string, commit: string) => Promise<AutomationRule | null>;
     /** The captain's edit or clear of a rule's notes; makes no new revision. */
     saveNotes: (id: string, text: string) => Promise<AutomationNotes | null>;
     pauseAll: () => Promise<{ paused: number }>;

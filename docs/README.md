@@ -38,6 +38,7 @@ Markdown in `docs/`, `primitives/` and the design skill is one sentence per line
 - `knowledge.md`: what the captain keeps for later work: personal context and saved references.
 - `personal-resources.md`: the personal instructions and skills switch.
 - `automation.md`: Automation rules the first mate runs: schedules and events.
+- `project-files.md`: Automation rules a repository declares in its own `.infinitary` folder, read from its default branch and run only as text the captain approved.
 - `integrations.md`: integrations, how every surface reaches a service outside the person's projects, and GitHub's events.
 - `secrets.md`: secrets, their custody and exact-operation authority.
 - `tool-repetition.md`: how repeated completed operations are noticed.

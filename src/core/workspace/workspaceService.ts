@@ -9,10 +9,12 @@ import { HERE } from "@shared/deviceNames";
 import type { FolderRefreshCause, FolderRefreshRefusal } from "@shared/folderRefresh";
 import type { KnownForgeHost } from "@shared/forge";
 import { forgeOf } from "@shared/forge";
+import type { ProjectFileChange } from "@shared/projectFiles";
 import { cutText } from "@shared/textCut";
 import type { NamingRule } from "../../shared/runbooks";
 import { hostEnv } from "../hostEnv";
 import type { AppPaths } from "../paths";
+import { projectFileChanges } from "../projectFiles/readFolder";
 import { atUtilityQos } from "../utilityQos";
 import { forgeAuthRequired } from "./forgeAuth";
 import {
@@ -69,7 +71,13 @@ export type TaskWorkspace = {
  * checked-out commit, as before.
  */
 /** What a change adds and deletes in text lines, against the commit it was read from. */
-export type ChangeLineCount = { base: string; added: number; deleted: number };
+export type ChangeLineCount = {
+  base: string;
+  added: number;
+  deleted: number;
+  /** What the change does under `.infinitary/`, for the merge card's line (docs/project-files.md). */
+  projectFiles?: ProjectFileChange[];
+};
 
 export type DispatchBase = {
   sha: string;
@@ -482,7 +490,8 @@ export class WorkspaceService {
         if (plus && /^\d+$/.test(plus)) added += Number(plus);
         if (minus && /^\d+$/.test(minus)) deleted += Number(minus);
       }
-      return { base, added, deleted };
+      const projectFiles = await projectFileChanges(repoDir, base, headSha);
+      return { base, added, deleted, ...(projectFiles.length ? { projectFiles } : {}) };
     } catch {
       return null;
     }
@@ -751,7 +760,11 @@ export class WorkspaceService {
    * started from (`landTaskWork`); the checked-out commit only when no
    * default branch exists.
    */
-  async dispatchBase(repo: string, remoteName = "origin"): Promise<DispatchBase> {
+  async dispatchBase(
+    repo: string,
+    remoteName = "origin",
+    { fetch: fetchFirst = true }: { fetch?: boolean } = {},
+  ): Promise<DispatchBase> {
     const remotes = await git(repo, ["remote"]).catch(() => "");
     if (!remotes.split("\n").some((remote) => remote.trim() === remoteName)) {
       const name = await defaultBranchName(repo);
@@ -765,10 +778,10 @@ export class WorkspaceService {
     }
     const origin = await git(repo, ["remote", "get-url", remoteName]).catch(() => "");
     const name = await defaultBranchName(repo);
-    let fetch: DispatchBase["fetch"] = "fetched";
+    let fetch: DispatchBase["fetch"] = fetchFirst ? "fetched" : "none";
     let fetchError: string | undefined;
     try {
-      await this.fetchDefaultBranch(repo, name, remoteName);
+      if (fetchFirst) await this.fetchDefaultBranch(repo, name, remoteName);
     } catch (caught) {
       const authRequired = forgeAuthRequired(origin, caught, this.options.knownHosts?.() ?? []);
       if (authRequired) throw authRequired;

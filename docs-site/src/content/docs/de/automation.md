@@ -1,5 +1,5 @@
 ---
-source: 5bb58bc3c84dc227
+source: 3d160e079879448b
 title: Automatisierung
 description: Gib deinem ersten Offizier eine Nachricht, die nach Zeitplan oder bei einem Ereignis läuft, und pausiere, ändere oder lies jede davon in den Einstellungen nach.
 ---
@@ -82,6 +82,19 @@ Eine sich wiederholende Automatisierung, die dein erster Offizier von sich aus e
   Du kannst in der Befehlssuche auch nach **Alle Automatisierungen pausieren** suchen.
 - **Löschen** und dann **Endgültig löschen** entfernt sie samt ihrem Verlauf.
   Die Aufgaben und Karten, zu denen sie geführt hat, bleiben.
+
+## Automatisierungen aus den Dateien eines Projekts {#automations-from-a-projects-files}
+
+Ein Projekt kann Automatisierungen neben seinem Code aufbewahren, in einem Ordner `.infinitary` ganz oben in seinem Repository.
+Jede Automatisierung besteht aus zwei Dateien in `.infinitary/rules`: einer `.json`-Datei mit ihrem Namen und wann sie läuft, und einer `.md`-Datei mit ihrer Nachricht.
+Infinitary liest sie aus dem Standard-Branch des Projekts und zeigt sie unter **Einstellungen → Automatisierung**, mit der Datei und der Version, aus der sie stammen.
+
+- Eine neue Automatisierung aus den Dateien eines Projekts beginnt als Entwurf und läuft erst, wenn du sie einschaltest.
+- Um ihren Namen, ihre Zeiten oder ihre Nachricht zu ändern, änderst du ihre Dateien im Standard-Branch.
+  **Einrichtung** zeigt sie, bearbeitet sie aber nicht.
+- Eine Änderung, die du selbst zusammengeführt hast, gilt sofort.
+  Jede andere Änderung wartet: Die Automatisierung zeigt **Vorher**, **Nachher** und **Übernehmen** und führt weiter aus, was du freigegeben hast, bis du **Übernehmen** wählst.
+- Eine Datei, die Infinitary nicht verwenden kann, wird auf der Seite des Projekts unter **Einstellungen → Projekte** genannt, und die Automatisierung, die sie festlegt, behält ihre zuletzt übernommene Version.
 
 ## Wenn Infinitary geschlossen ist {#when-infinitary-is-closed}
 

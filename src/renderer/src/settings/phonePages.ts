@@ -343,7 +343,10 @@ export function intelligencePage(input: IntelligenceInput): PhoneIntelligence {
 }
 
 /** What a rule's one button does: pause or resume it, or open a draft's review. */
-export type PhoneRuleAction = { id: "pause" | "resume" | "review"; label: string };
+/** A rule's one action; Apply carries the commit of the change its page showed. */
+export type PhoneRuleAction =
+  | { id: "pause" | "resume" | "review"; label: string }
+  | { id: "apply"; label: string; commit: string };
 
 export type PhoneRuleRow = {
   id: string;
@@ -377,6 +380,9 @@ function runsNext(rule: AutomationRule): boolean {
 }
 
 function ruleAction(rule: AutomationRule): PhoneRuleAction | undefined {
+  // A change to a project file waits for the captain before anything else (docs/project-files.md).
+  if (rule.pending)
+    return { id: "apply", label: m.projectFilesApply(), commit: rule.pending.commit };
   if (rule.state === "enabled") return { id: "pause", label: m.settingsAutomationPause() };
   if (rule.state === "paused") return { id: "resume", label: m.settingsAutomationResume() };
   // A stopped event rule waits for its integration, which is picked on the computer.
@@ -492,6 +498,40 @@ function listenedOf(
   };
 }
 
+/** Where a rule from a repository's files comes from, and a change that waits for Apply. */
+function fileNotes(rule: AutomationRule): string[] {
+  const { source, pending } = rule;
+  if (!source) return [];
+  const commit = (sha: string) => sha.slice(0, 7);
+  return [
+    m.projectFilesSource({
+      file: `${source.repository}/${source.md}`,
+      commit: commit(source.commit),
+    }),
+    m.projectFilesSetup({ json: source.json, md: source.md }),
+    ...(pending
+      ? [
+          "removed" in pending
+            ? m.projectFilesPendingRemoved({ commit: commit(pending.commit) })
+            : m.projectFilesPending({ commit: commit(pending.commit) }),
+        ]
+      : []),
+  ];
+}
+
+/** What Apply would make the rule: its new name and times, then its new prompt. */
+function pendingFacts(rule: AutomationRule): PhoneFact[] {
+  const pending = rule.pending;
+  if (!pending || "removed" in pending) return [];
+  return [
+    {
+      term: m.projectFilesAfter(),
+      value: `${pending.name || automationRuleTitle(pending)} · ${automationWhenWords(pending.spec)}`,
+    },
+    { term: m.settingsAutomationPrompt(), value: pending.prompt, prompt: true as const },
+  ];
+}
+
 /** One rule's page: what it is, the prompt as the first mate gets it, its one action and its runs. */
 export function automationRulePage(input: RuleInput): PhoneRule {
   const { rule, home, now } = input;
@@ -518,6 +558,7 @@ export function automationRulePage(input: RuleInput): PhoneRule {
       ...(rule.stopped ? [PHONE_SETTINGS_WORDS.stoppedThere(rule.stopped, home)] : []),
       ...(rule.state === "draft" && !rule.stopped ? [AUTOMATION_SHEET_WORDS.draftNote] : []),
       ...(rule.captainRequested ? [] : [PHONE_SETTINGS_WORDS.byFirstMate]),
+      ...fileNotes(rule),
     ],
     facts: [
       { term: m.settingsAutomationWhen(), value: ruleWhen(rule) },
@@ -545,6 +586,7 @@ export function automationRulePage(input: RuleInput): PhoneRule {
       ...(input.dates === null
         ? []
         : [{ term: m.settingsAutomationFirstMateGets(), value: prompt, prompt: true as const }]),
+      ...pendingFacts(rule),
     ],
     ...(action ? { action } : {}),
     ...(action?.id === "review"
@@ -581,7 +623,11 @@ export function automationRulePage(input: RuleInput): PhoneRule {
           id: run.id,
           tone: DELIVERY_TONES[run.delivery],
           state: runStateWords(run),
-          line: `${runWords(run)} · ${m.settingsAutomationVersion({ version: String(run.revision) })}`,
+          line: `${runWords(run)} · ${m.settingsAutomationVersion({ version: String(run.revision) })}${
+            rule.source && run.sourceCommit
+              ? ` · ${m.projectFilesSource({ file: rule.source.md, commit: run.sourceCommit.slice(0, 7) })}`
+              : ""
+          }`,
           ...(note ? { note } : {}),
           led: [
             ...run.tasks.map((task) => `${task.key} ${task.title}`),

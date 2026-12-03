@@ -6518,6 +6518,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "automation-pause-all": true,
     "automation-notes": ["crew-only", "An automation's notes are written by its run's crewmate"],
     "automation-delete": ["destructive", "Deletes an automation and its run history"],
+    "automation-apply": ["consent", "Applies a project file's change the captain looked at"],
     "kept-job-remove": ["destructive", "Runs a kept job's remove"],
     "device-change-address": ["other-computer", "Changes how this computer reaches another"],
     "home-move": ["other-computer", "Moves the first mate's whole record to another computer"],
@@ -62020,6 +62021,991 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮This task‬`;
     }
     return `This task`;
+  }
+  function projectFilesAfter() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `بعد`;
+      case "de":
+        return `Nachher`;
+      case "es":
+        return `Después`;
+      case "fr":
+        return `Après`;
+      case "ja":
+        return `変更後`;
+      case "ko":
+        return `변경 후`;
+      case "pt-BR":
+        return `Depois`;
+      case "zh-Hans":
+        return `之后`;
+      case "zh-Hant":
+        return `之後`;
+      case "en-XA":
+        return `[Åƒţéŕ ~~]`;
+      case "ar-XB":
+        return `‮After‬`;
+    }
+    return `After`;
+  }
+  function projectFilesApply() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تطبيق`;
+      case "de":
+        return `Übernehmen`;
+      case "es":
+        return `Aplicar`;
+      case "fr":
+        return `Appliquer`;
+      case "ja":
+        return `適用`;
+      case "ko":
+        return `적용`;
+      case "pt-BR":
+        return `Aplicar`;
+      case "zh-Hans":
+        return `应用`;
+      case "zh-Hant":
+        return `套用`;
+      case "en-XA":
+        return `[Åþþļý ~~]`;
+      case "ar-XB":
+        return `‮Apply‬`;
+    }
+    return `Apply`;
+  }
+  function projectFilesApplyFailed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّر تطبيق هذا التغيير. حاول مرة أخرى.`;
+      case "de":
+        return `Diese Änderung konnte nicht übernommen werden. Bitte versuch es noch einmal.`;
+      case "es":
+        return `No se pudo aplicar este cambio. Inténtalo de nuevo.`;
+      case "fr":
+        return `Impossible d’appliquer ce changement. Veuillez réessayer.`;
+      case "ja":
+        return `この変更を適用できませんでした。もう一度お試しください。`;
+      case "ko":
+        return `이 변경을 적용할 수 없었어요. 다시 시도해 주세요.`;
+      case "pt-BR":
+        return `Não foi possível aplicar esta mudança. Tente de novo.`;
+      case "zh-Hans":
+        return `无法应用此更改。请再试一次。`;
+      case "zh-Hant":
+        return `無法套用這項變更。請再試一次。`;
+      case "en-XA":
+        return `[Çöûļð ñöţ áþþļý ţĥîš çĥáñĝé. Þļéášé ţŕý áĝáîñ. ~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Could not apply this change. Please try again.‬`;
+    }
+    return `Could not apply this change. Please try again.`;
+  }
+  function projectFilesBefore() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `قبل`;
+      case "de":
+        return `Vorher`;
+      case "es":
+        return `Antes`;
+      case "fr":
+        return `Avant`;
+      case "ja":
+        return `変更前`;
+      case "ko":
+        return `변경 전`;
+      case "pt-BR":
+        return `Antes`;
+      case "zh-Hans":
+        return `之前`;
+      case "zh-Hant":
+        return `之前`;
+      case "en-XA":
+        return `[Ɓéƒöŕé ~~]`;
+      case "ar-XB":
+        return `‮Before‬`;
+    }
+    return `Before`;
+  }
+  function projectFilesFaultBadKey(input2) {
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} ليس اسمه كلمات بأحرف صغيرة تربطها شرطات.`;
+      case "de":
+        return `${path} heißt nicht nach kleingeschriebenen Wörtern mit Bindestrichen.`;
+      case "es":
+        return `${path} no tiene un nombre en minúsculas unidas por guiones.`;
+      case "fr":
+        return `${path} n'est pas nommé en mots minuscules reliés par des tirets.`;
+      case "ja":
+        return `${path} の名前が、ハイフンでつないだ小文字の単語になっていません。`;
+      case "ko":
+        return `${path}의 이름이 하이픈으로 이은 소문자 단어가 아니에요.`;
+      case "pt-BR":
+        return `${path} não tem um nome em palavras minúsculas ligadas por hifens.`;
+      case "zh-Hans":
+        return `${path} 的名称不是用连字符连接的小写单词。`;
+      case "zh-Hant":
+        return `${path} 的名稱不是以連字號連接的小寫單字。`;
+      case "en-XA":
+        return `[${path} îš ñöţ ñáɱéð îñ ļöŵéŕçášé ŵöŕðš ĵöîñéð ƀý ĥýþĥéñš. ~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ is not named in lowercase words joined by hyphens.‬`;
+    }
+    return `${path} is not named in lowercase words joined by hyphens.`;
+  }
+  function projectFilesFaultEmptyPrompt(input2) {
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} فارغ.`;
+      case "de":
+        return `${path} ist leer.`;
+      case "es":
+        return `${path} está vacío.`;
+      case "fr":
+        return `${path} est vide.`;
+      case "ja":
+        return `${path} は空です。`;
+      case "ko":
+        return `${path}이(가) 비어 있어요.`;
+      case "pt-BR":
+        return `${path} está vazio.`;
+      case "zh-Hans":
+        return `${path} 是空的。`;
+      case "zh-Hant":
+        return `${path} 是空的。`;
+      case "en-XA":
+        return `[${path} îš éɱþţý. ~~~~]`;
+      case "ar-XB":
+        return `${path}‮ is empty.‬`;
+    }
+    return `${path} is empty.`;
+  }
+  function projectFilesFaultGrant(input2) {
+    const key = input2.key;
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} يذكر ${key}، ولا يمنحه إلا التطبيق.`;
+      case "de":
+        return `${path} nennt ${key}, das nur die App vergibt.`;
+      case "es":
+        return `${path} indica ${key}, algo que solo la app concede.`;
+      case "fr":
+        return `${path} indique ${key}, que seule l'app accorde.`;
+      case "ja":
+        return `${path} に ${key} がありますが、これはアプリだけが与えられます。`;
+      case "ko":
+        return `${path}에 ${key}이(가) 있는데, 이것은 앱만 부여할 수 있어요.`;
+      case "pt-BR":
+        return `${path} indica ${key}, que só o app concede.`;
+      case "zh-Hans":
+        return `${path} 写了 ${key}，只有应用才能授予它。`;
+      case "zh-Hant":
+        return `${path} 寫了 ${key}，只有 App 才能授予它。`;
+      case "en-XA":
+        return `[${path} ñáɱéš ${key}, ŵĥîçĥ öñļý ţĥé áþþ ĝŕáñţš. ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ names ‬${key}‮, which only the app grants.‬`;
+    }
+    return `${path} names ${key}, which only the app grants.`;
+  }
+  function projectFilesFaultInvalid(input2) {
+    const field = input2.field;
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} فيه قيمة غير صالحة عند ${field}.`;
+      case "de":
+        return `${path} hat einen ungültigen Wert bei ${field}.`;
+      case "es":
+        return `${path} tiene un valor no válido en ${field}.`;
+      case "fr":
+        return `${path} a une valeur non valide à ${field}.`;
+      case "ja":
+        return `${path} の ${field} の値が無効です。`;
+      case "ko":
+        return `${path}의 ${field} 값이 올바르지 않아요.`;
+      case "pt-BR":
+        return `${path} tem um valor inválido em ${field}.`;
+      case "zh-Hans":
+        return `${path} 在 ${field} 处的值无效。`;
+      case "zh-Hant":
+        return `${path} 在 ${field} 的值無效。`;
+      case "en-XA":
+        return `[${path} ĥáš áñ îñṽáļîð ṽáļûé áţ ${field}. ~~~~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ has an invalid value at ‬${field}‮.‬`;
+    }
+    return `${path} has an invalid value at ${field}.`;
+  }
+  function projectFilesFaultNotJson(input2) {
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} ليس JSON صالحًا.`;
+      case "de":
+        return `${path} ist kein gültiges JSON.`;
+      case "es":
+        return `${path} no es JSON válido.`;
+      case "fr":
+        return `${path} n'est pas un JSON valide.`;
+      case "ja":
+        return `${path} は有効な JSON ではありません。`;
+      case "ko":
+        return `${path}은(는) 올바른 JSON이 아니에요.`;
+      case "pt-BR":
+        return `${path} não é um JSON válido.`;
+      case "zh-Hans":
+        return `${path} 不是有效的 JSON。`;
+      case "zh-Hant":
+        return `${path} 不是有效的 JSON。`;
+      case "en-XA":
+        return `[${path} îš ñöţ ṽáļîð ĴŠÖÑ. ~~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ is not valid JSON.‬`;
+    }
+    return `${path} is not valid JSON.`;
+  }
+  function projectFilesFaultNotText(input2) {
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} ليس ملفًا نصيًا.`;
+      case "de":
+        return `${path} ist keine Textdatei.`;
+      case "es":
+        return `${path} no es un archivo de texto.`;
+      case "fr":
+        return `${path} n'est pas un fichier texte.`;
+      case "ja":
+        return `${path} はテキストファイルではありません。`;
+      case "ko":
+        return `${path}은(는) 텍스트 파일이 아니에요.`;
+      case "pt-BR":
+        return `${path} não é um arquivo de texto.`;
+      case "zh-Hans":
+        return `${path} 不是文本文件。`;
+      case "zh-Hant":
+        return `${path} 不是文字檔。`;
+      case "en-XA":
+        return `[${path} îš ñöţ á ţéẋţ ƒîļé. ~~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ is not a text file.‬`;
+    }
+    return `${path} is not a text file.`;
+  }
+  function projectFilesFaultPassed(input2) {
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} يذكر وقتًا قد مضى.`;
+      case "de":
+        return `${path} nennt einen Zeitpunkt, der vorbei ist.`;
+      case "es":
+        return `${path} indica un momento que ya pasó.`;
+      case "fr":
+        return `${path} indique un moment déjà passé.`;
+      case "ja":
+        return `${path} の日時はすでに過ぎています。`;
+      case "ko":
+        return `${path}의 시각은 이미 지났어요.`;
+      case "pt-BR":
+        return `${path} indica um momento que já passou.`;
+      case "zh-Hans":
+        return `${path} 写了一个已经过去的时间。`;
+      case "zh-Hant":
+        return `${path} 寫了一個已經過去的時間。`;
+      case "en-XA":
+        return `[${path} ñáɱéš á ɱöɱéñţ ţĥáţ ĥáš þáššéð. ~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ names a moment that has passed.‬`;
+    }
+    return `${path} names a moment that has passed.`;
+  }
+  function projectFilesFaultTimeZone(input2) {
+    const path = input2.path;
+    const zone = input2.zone;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} يذكر المنطقة الزمنية ${zone}، وهي غير موجودة.`;
+      case "de":
+        return `${path} nennt die Zeitzone ${zone}, die es nicht gibt.`;
+      case "es":
+        return `${path} indica la zona horaria ${zone}, que no existe.`;
+      case "fr":
+        return `${path} indique le fuseau horaire ${zone}, qui n'existe pas.`;
+      case "ja":
+        return `${path} のタイムゾーン ${zone} は存在しません。`;
+      case "ko":
+        return `${path}의 시간대 ${zone}은(는) 존재하지 않아요.`;
+      case "pt-BR":
+        return `${path} indica o fuso horário ${zone}, que não existe.`;
+      case "zh-Hans":
+        return `${path} 写了时区 ${zone}，该时区不存在。`;
+      case "zh-Hant":
+        return `${path} 寫了時區 ${zone}，這個時區不存在。`;
+      case "en-XA":
+        return `[${path} ñáɱéš ţĥé ţîɱé žöñé ${zone}, ŵĥîçĥ ðöéš ñöţ éẋîšţ. ~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ names the time zone ‬${zone}‮, which does not exist.‬`;
+    }
+    return `${path} names the time zone ${zone}, which does not exist.`;
+  }
+  function projectFilesFaultTimesApart(input2) {
+    const minutes = input2.minutes;
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} فيه أوقات تفصل بينها أقل من ${minutes} دقيقة.`;
+      case "de":
+        return `${path} hat Zeiten, die weniger als ${minutes} Minuten auseinanderliegen.`;
+      case "es":
+        return `${path} tiene horarios separados por menos de ${minutes} minutos.`;
+      case "fr":
+        return `${path} a des horaires espacés de moins de ${minutes} minutes.`;
+      case "ja":
+        return `${path} の時刻の間隔が ${minutes} 分未満です。`;
+      case "ko":
+        return `${path}의 시간 간격이 ${minutes}분보다 짧아요.`;
+      case "pt-BR":
+        return `${path} tem horários com menos de ${minutes} minutos de intervalo.`;
+      case "zh-Hans":
+        return `${path} 中的时间相隔不到 ${minutes} 分钟。`;
+      case "zh-Hant":
+        return `${path} 中的時間相隔不到 ${minutes} 分鐘。`;
+      case "en-XA":
+        return `[${path} ĥáš ţîɱéš ļéšš ţĥáñ ${minutes} ɱîñûţéš áþáŕţ. ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ has times less than ‬${minutes}‮ minutes apart.‬`;
+    }
+    return `${path} has times less than ${minutes} minutes apart.`;
+  }
+  function projectFilesFaultTooLarge(input2) {
+    const limit = input2.limit;
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} أكبر من ${limit}.`;
+      case "de":
+        return `${path} ist größer als ${limit}.`;
+      case "es":
+        return `${path} ocupa más de ${limit}.`;
+      case "fr":
+        return `${path} dépasse ${limit}.`;
+      case "ja":
+        return `${path} は ${limit} を超えています。`;
+      case "ko":
+        return `${path}이(가) ${limit}보다 커요.`;
+      case "pt-BR":
+        return `${path} é maior que ${limit}.`;
+      case "zh-Hans":
+        return `${path} 超过 ${limit}。`;
+      case "zh-Hant":
+        return `${path} 超過 ${limit}。`;
+      case "en-XA":
+        return `[${path} îš ļáŕĝéŕ ţĥáñ ${limit}. ~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ is larger than ‬${limit}‮.‬`;
+    }
+    return `${path} is larger than ${limit}.`;
+  }
+  function projectFilesFaultTooOften(input2) {
+    const minutes = input2.minutes;
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} يعمل أكثر من مرة كل ${minutes} دقيقة.`;
+      case "de":
+        return `${path} läuft öfter als alle ${minutes} Minuten.`;
+      case "es":
+        return `${path} se ejecuta con más frecuencia que cada ${minutes} minutos.`;
+      case "fr":
+        return `${path} s'exécute plus souvent que toutes les ${minutes} minutes.`;
+      case "ja":
+        return `${path} は ${minutes} 分より短い間隔で実行されます。`;
+      case "ko":
+        return `${path}은(는) ${minutes}분보다 자주 실행돼요.`;
+      case "pt-BR":
+        return `${path} roda com mais frequência que a cada ${minutes} minutos.`;
+      case "zh-Hans":
+        return `${path} 的运行间隔短于 ${minutes} 分钟。`;
+      case "zh-Hant":
+        return `${path} 的執行間隔短於 ${minutes} 分鐘。`;
+      case "en-XA":
+        return `[${path} ŕûñš ɱöŕé öƒţéñ ţĥáñ éṽéŕý ${minutes} ɱîñûţéš. ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ runs more often than every ‬${minutes}‮ minutes.‬`;
+    }
+    return `${path} runs more often than every ${minutes} minutes.`;
+  }
+  function projectFilesFaultUnknownFile(input2) {
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} ليس ملفًا يقرؤه التطبيق.`;
+      case "de":
+        return `${path} ist keine Datei, die die App liest.`;
+      case "es":
+        return `${path} no es un archivo que la app lea.`;
+      case "fr":
+        return `${path} n'est pas un fichier que l'app lit.`;
+      case "ja":
+        return `${path} はアプリが読むファイルではありません。`;
+      case "ko":
+        return `${path}은(는) 앱이 읽는 파일이 아니에요.`;
+      case "pt-BR":
+        return `${path} não é um arquivo que o app lê.`;
+      case "zh-Hans":
+        return `${path} 不是应用会读取的文件。`;
+      case "zh-Hant":
+        return `${path} 不是 App 會讀取的檔案。`;
+      case "en-XA":
+        return `[${path} îš ñöţ á ƒîļé ţĥé áþþ ŕéáðš. ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ is not a file the app reads.‬`;
+    }
+    return `${path} is not a file the app reads.`;
+  }
+  function projectFilesFaultUnknownKey(input2) {
+    const key = input2.key;
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} فيه المفتاح ${key}، ولا يقبله ملف المشروع.`;
+      case "de":
+        return `${path} hat den Schlüssel ${key}, den eine Projektdatei nicht annimmt.`;
+      case "es":
+        return `${path} tiene la clave ${key}, que un archivo de proyecto no admite.`;
+      case "fr":
+        return `${path} contient la clé ${key}, qu'un fichier de projet n'accepte pas.`;
+      case "ja":
+        return `${path} にキー ${key} がありますが、プロジェクトファイルでは使えません。`;
+      case "ko":
+        return `${path}에 키 ${key}이(가) 있는데, 프로젝트 파일에서는 쓸 수 없어요.`;
+      case "pt-BR":
+        return `${path} tem a chave ${key}, que um arquivo de projeto não aceita.`;
+      case "zh-Hans":
+        return `${path} 含有键 ${key}，项目文件不接受它。`;
+      case "zh-Hant":
+        return `${path} 含有鍵 ${key}，專案檔案不接受它。`;
+      case "en-XA":
+        return `[${path} ĥáš ţĥé ķéý ${key}, ŵĥîçĥ á þŕöĵéçţ ƒîļé ðöéš ñöţ ţáķé. ~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ has the key ‬${key}‮, which a project file does not take.‬`;
+    }
+    return `${path} has the key ${key}, which a project file does not take.`;
+  }
+  function projectFilesFaultUnpaired(input2) {
+    const missing = input2.missing;
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${path} ليس بجانبه ${missing}.`;
+      case "de":
+        return `${path} hat keine ${missing} daneben.`;
+      case "es":
+        return `${path} no tiene ${missing} al lado.`;
+      case "fr":
+        return `${path} n'a pas de ${missing} à côté.`;
+      case "ja":
+        return `${path} の横に ${missing} がありません。`;
+      case "ko":
+        return `${path} 옆에 ${missing}이(가) 없어요.`;
+      case "pt-BR":
+        return `${path} não tem ${missing} ao lado.`;
+      case "zh-Hans":
+        return `${path} 旁边没有 ${missing}。`;
+      case "zh-Hant":
+        return `${path} 旁邊沒有 ${missing}。`;
+      case "en-XA":
+        return `[${path} ĥáš ñö ${missing} ƀéšîðé îţ. ~~~~~~~]`;
+      case "ar-XB":
+        return `${path}‮ has no ‬${missing}‮ beside it.‬`;
+    }
+    return `${path} has no ${missing} beside it.`;
+  }
+  function projectFilesFaultsTitle(input2) {
+    const commit = input2.commit;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أخطاء في ملفات المشروع عند الإيداع ${commit}`;
+      case "de":
+        return `Fehler in den Dateien des Projekts bei ${commit}`;
+      case "es":
+        return `Fallos en los archivos del proyecto en ${commit}`;
+      case "fr":
+        return `Problèmes dans les fichiers du projet au commit ${commit}`;
+      case "ja":
+        return `コミット ${commit} のプロジェクトファイルの問題`;
+      case "ko":
+        return `커밋 ${commit}의 프로젝트 파일 문제`;
+      case "pt-BR":
+        return `Problemas nos arquivos do projeto no commit ${commit}`;
+      case "zh-Hans":
+        return `项目文件在提交 ${commit} 中有问题`;
+      case "zh-Hant":
+        return `專案檔案在提交 ${commit} 中有問題`;
+      case "en-XA":
+        return `[Ƒáûļţš îñ ţĥé þŕöĵéçţ'š ƒîļéš áţ ${commit} ~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Faults in the project's files at ‬${commit}`;
+    }
+    return `Faults in the project's files at ${commit}`;
+  }
+  function projectFilesHeldRule(input2) {
+    const rule = input2.rule;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تحتفظ القاعدة ${rule} بآخر نسخة طُبّقت.`;
+      case "de":
+        return `Die Regel ${rule} behält ihre zuletzt übernommene Version.`;
+      case "es":
+        return `La regla ${rule} conserva su última versión aplicada.`;
+      case "fr":
+        return `La règle ${rule} garde sa dernière version appliquée.`;
+      case "ja":
+        return `ルール「${rule}」は最後に適用したバージョンのままです。`;
+      case "ko":
+        return `규칙 ${rule}은(는) 마지막으로 적용한 버전을 유지해요.`;
+      case "pt-BR":
+        return `A regra ${rule} mantém a última versão aplicada.`;
+      case "zh-Hans":
+        return `规则“${rule}”保留上次应用的版本。`;
+      case "zh-Hant":
+        return `規則「${rule}」保留上次套用的版本。`;
+      case "en-XA":
+        return `[Ţĥé ${rule} ŕûļé ķééþš îţš ļášţ áþþļîéð ṽéŕšîöñ. ~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The ‬${rule}‮ rule keeps its last applied version.‬`;
+    }
+    return `The ${rule} rule keeps its last applied version.`;
+  }
+  function projectFilesHeldSettings() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تحتفظ الإعدادات بآخر نسخة طُبّقت.`;
+      case "de":
+        return `Die Einstellungen behalten ihre zuletzt übernommene Version.`;
+      case "es":
+        return `Los ajustes conservan su última versión aplicada.`;
+      case "fr":
+        return `Les réglages gardent leur dernière version appliquée.`;
+      case "ja":
+        return `設定は最後に適用したバージョンのままです。`;
+      case "ko":
+        return `설정은 마지막으로 적용한 버전을 유지해요.`;
+      case "pt-BR":
+        return `Os ajustes mantêm a última versão aplicada.`;
+      case "zh-Hans":
+        return `设置保留上次应用的版本。`;
+      case "zh-Hant":
+        return `設定保留上次套用的版本。`;
+      case "en-XA":
+        return `[Ţĥé šéţţîñĝš ķééþ ţĥéîŕ ļášţ áþþļîéð ṽéŕšîöñ. ~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The settings keep their last applied version.‬`;
+    }
+    return `The settings keep their last applied version.`;
+  }
+  function projectFilesMergeAdd(input2) {
+    const rule = input2.rule;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الدمج يضيف القاعدة ${rule} وهي متوقفة.`;
+      case "de":
+        return `Das Zusammenführen fügt die Regel ${rule} hinzu, ausgeschaltet.`;
+      case "es":
+        return `Fusionar añade la regla ${rule}, desactivada.`;
+      case "fr":
+        return `La fusion ajoute la règle ${rule}, désactivée.`;
+      case "ja":
+        return `マージするとルール「${rule}」がオフの状態で追加されます。`;
+      case "ko":
+        return `병합하면 규칙 ${rule}이(가) 꺼진 상태로 추가돼요.`;
+      case "pt-BR":
+        return `Mesclar adiciona a regra ${rule}, desativada.`;
+      case "zh-Hans":
+        return `合并会添加规则“${rule}”，并保持关闭。`;
+      case "zh-Hant":
+        return `合併會新增規則「${rule}」，並維持關閉。`;
+      case "en-XA":
+        return `[Ṁéŕĝîñĝ áððš ţĥé ${rule} ŕûļé, ţûŕñéð öƒƒ. ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Merging adds the ‬${rule}‮ rule, turned off.‬`;
+    }
+    return `Merging adds the ${rule} rule, turned off.`;
+  }
+  function projectFilesMergeBoth(input2) {
+    const rule = input2.rule;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الدمج يغيّر موجّه القاعدة ${rule} واسمها أو أوقاتها.`;
+      case "de":
+        return `Das Zusammenführen ändert den Prompt der Regel ${rule} und ihren Namen oder ihre Zeiten.`;
+      case "es":
+        return `Fusionar cambia la instrucción de la regla ${rule} y su nombre u horarios.`;
+      case "fr":
+        return `La fusion modifie la consigne de la règle ${rule} ainsi que son nom ou ses horaires.`;
+      case "ja":
+        return `マージするとルール「${rule}」のプロンプトと、名前または時刻が変わります。`;
+      case "ko":
+        return `병합하면 규칙 ${rule}의 프롬프트와 이름 또는 시간이 바뀌어요.`;
+      case "pt-BR":
+        return `Mesclar altera o prompt da regra ${rule} e o nome ou os horários dela.`;
+      case "zh-Hans":
+        return `合并会更改规则“${rule}”的提示词及其名称或时间。`;
+      case "zh-Hant":
+        return `合併會變更規則「${rule}」的提示詞及其名稱或時間。`;
+      case "en-XA":
+        return `[Ṁéŕĝîñĝ çĥáñĝéš ţĥé ${rule} ŕûļé'š þŕöɱþţ áñð îţš ñáɱé öŕ ţîɱéš. ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Merging changes the ‬${rule}‮ rule's prompt and its name or times.‬`;
+    }
+    return `Merging changes the ${rule} rule's prompt and its name or times.`;
+  }
+  function projectFilesMergeOther(input2) {
+    const path = input2.path;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الدمج يغيّر ${path}، ولا يقرؤه التطبيق.`;
+      case "de":
+        return `Das Zusammenführen ändert ${path}, das die App nicht liest.`;
+      case "es":
+        return `Fusionar cambia ${path}, que la app no lee.`;
+      case "fr":
+        return `La fusion modifie ${path}, que l'app ne lit pas.`;
+      case "ja":
+        return `マージすると ${path} が変わります。このファイルはアプリが読みません。`;
+      case "ko":
+        return `병합하면 ${path}이(가) 바뀌어요. 앱은 이 파일을 읽지 않아요.`;
+      case "pt-BR":
+        return `Mesclar altera ${path}, que o app não lê.`;
+      case "zh-Hans":
+        return `合并会更改 ${path}，应用不会读取该文件。`;
+      case "zh-Hant":
+        return `合併會變更 ${path}，App 不會讀取這個檔案。`;
+      case "en-XA":
+        return `[Ṁéŕĝîñĝ çĥáñĝéš ${path}, ŵĥîçĥ ţĥé áþþ ðöéš ñöţ ŕéáð. ~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Merging changes ‬${path}‮, which the app does not read.‬`;
+    }
+    return `Merging changes ${path}, which the app does not read.`;
+  }
+  function projectFilesMergePrompt(input2) {
+    const rule = input2.rule;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الدمج يغيّر موجّه القاعدة ${rule}.`;
+      case "de":
+        return `Das Zusammenführen ändert den Prompt der Regel ${rule}.`;
+      case "es":
+        return `Fusionar cambia la instrucción de la regla ${rule}.`;
+      case "fr":
+        return `La fusion modifie la consigne de la règle ${rule}.`;
+      case "ja":
+        return `マージするとルール「${rule}」のプロンプトが変わります。`;
+      case "ko":
+        return `병합하면 규칙 ${rule}의 프롬프트가 바뀌어요.`;
+      case "pt-BR":
+        return `Mesclar altera o prompt da regra ${rule}.`;
+      case "zh-Hans":
+        return `合并会更改规则“${rule}”的提示词。`;
+      case "zh-Hant":
+        return `合併會變更規則「${rule}」的提示詞。`;
+      case "en-XA":
+        return `[Ṁéŕĝîñĝ çĥáñĝéš ţĥé ${rule} ŕûļé'š þŕöɱþţ. ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Merging changes the ‬${rule}‮ rule's prompt.‬`;
+    }
+    return `Merging changes the ${rule} rule's prompt.`;
+  }
+  function projectFilesMergeRemove(input2) {
+    const rule = input2.rule;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الدمج يزيل القاعدة ${rule}.`;
+      case "de":
+        return `Das Zusammenführen entfernt die Regel ${rule}.`;
+      case "es":
+        return `Fusionar quita la regla ${rule}.`;
+      case "fr":
+        return `La fusion retire la règle ${rule}.`;
+      case "ja":
+        return `マージするとルール「${rule}」が削除されます。`;
+      case "ko":
+        return `병합하면 규칙 ${rule}이(가) 제거돼요.`;
+      case "pt-BR":
+        return `Mesclar remove a regra ${rule}.`;
+      case "zh-Hans":
+        return `合并会移除规则“${rule}”。`;
+      case "zh-Hant":
+        return `合併會移除規則「${rule}」。`;
+      case "en-XA":
+        return `[Ṁéŕĝîñĝ ŕéɱöṽéš ţĥé ${rule} ŕûļé. ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Merging removes the ‬${rule}‮ rule.‬`;
+    }
+    return `Merging removes the ${rule} rule.`;
+  }
+  function projectFilesMergeSettings() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الدمج يغيّر ملف إعدادات المشروع.`;
+      case "de":
+        return `Das Zusammenführen ändert die Einstellungsdatei des Projekts.`;
+      case "es":
+        return `Fusionar cambia el archivo de ajustes del proyecto.`;
+      case "fr":
+        return `La fusion modifie le fichier de réglages du projet.`;
+      case "ja":
+        return `マージするとプロジェクトの設定ファイルが変わります。`;
+      case "ko":
+        return `병합하면 프로젝트 설정 파일이 바뀌어요.`;
+      case "pt-BR":
+        return `Mesclar altera o arquivo de ajustes do projeto.`;
+      case "zh-Hans":
+        return `合并会更改项目的设置文件。`;
+      case "zh-Hant":
+        return `合併會變更專案的設定檔。`;
+      case "en-XA":
+        return `[Ṁéŕĝîñĝ çĥáñĝéš ţĥé þŕöĵéçţ'š šéţţîñĝš ƒîļé. ~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Merging changes the project's settings file.‬`;
+    }
+    return `Merging changes the project's settings file.`;
+  }
+  function projectFilesMergeTimes(input2) {
+    const rule = input2.rule;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الدمج يغيّر اسم القاعدة ${rule} أو أوقاتها.`;
+      case "de":
+        return `Das Zusammenführen ändert den Namen oder die Zeiten der Regel ${rule}.`;
+      case "es":
+        return `Fusionar cambia el nombre o los horarios de la regla ${rule}.`;
+      case "fr":
+        return `La fusion modifie le nom ou les horaires de la règle ${rule}.`;
+      case "ja":
+        return `マージするとルール「${rule}」の名前または時刻が変わります。`;
+      case "ko":
+        return `병합하면 규칙 ${rule}의 이름이나 시간이 바뀌어요.`;
+      case "pt-BR":
+        return `Mesclar altera o nome ou os horários da regra ${rule}.`;
+      case "zh-Hans":
+        return `合并会更改规则“${rule}”的名称或时间。`;
+      case "zh-Hant":
+        return `合併會變更規則「${rule}」的名稱或時間。`;
+      case "en-XA":
+        return `[Ṁéŕĝîñĝ çĥáñĝéš ţĥé ${rule} ŕûļé'š ñáɱé öŕ ţîɱéš. ~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Merging changes the ‬${rule}‮ rule's name or times.‬`;
+    }
+    return `Merging changes the ${rule} rule's name or times.`;
+  }
+  function projectFilesPending(input2) {
+    const commit = input2.commit;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تغيّر الملف عند الإيداع ${commit} في تغيير لم تدمجه أنت. تعمل الأتمتة بالنص الذي وافقت عليه حتى تطبّق هذا التغيير.`;
+      case "de":
+        return `Die Datei hat sich bei ${commit} durch eine Änderung geändert, die du nicht zusammengeführt hast. Die Automatisierung läuft mit dem Text, den du freigegeben hast, bis du diese Änderung übernimmst.`;
+      case "es":
+        return `El archivo cambió en ${commit} con un cambio que no fusionaste tú. La automatización usa el texto que aprobaste hasta que apliques este cambio.`;
+      case "fr":
+        return `Le fichier a changé au commit ${commit}, dans une modification que vous n'avez pas fusionnée. L'automatisation utilise le texte que vous avez approuvé jusqu'à ce que vous appliquiez cette modification.`;
+      case "ja":
+        return `あなたがマージしていない変更で、コミット ${commit} でファイルが変わりました。この変更を適用するまで、自動化はあなたが承認したテキストで実行されます。`;
+      case "ko":
+        return `직접 병합하지 않은 변경으로 커밋 ${commit}에서 파일이 바뀌었어요. 이 변경을 적용할 때까지 자동화는 승인한 텍스트로 실행돼요.`;
+      case "pt-BR":
+        return `O arquivo mudou no commit ${commit}, em uma alteração que você não mesclou. A automação usa o texto que você aprovou até você aplicar esta alteração.`;
+      case "zh-Hans":
+        return `文件在提交 ${commit} 中被更改，该更改不是你合并的。在你应用此更改之前，自动化会运行你批准过的文本。`;
+      case "zh-Hant":
+        return `檔案在提交 ${commit} 中被變更，這項變更不是你合併的。在你套用這項變更之前，自動化會執行你核准過的文字。`;
+      case "en-XA":
+        return `[Ţĥé ƒîļé çĥáñĝéð áţ ${commit} îñ á çĥáñĝé ýöû ðîð ñöţ ɱéŕĝé. Ţĥé áûţöɱáţîöñ ŕûñš ţĥé ţéẋţ ýöû áþþŕöṽéð ûñţîļ ýöû áþþļý ţĥîš çĥáñĝé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The file changed at ‬${commit}‮ in a change you did not merge. The automation runs the text you approved until you apply this change.‬`;
+    }
+    return `The file changed at ${commit} in a change you did not merge. The automation runs the text you approved until you apply this change.`;
+  }
+  function projectFilesPendingRemoved(input2) {
+    const commit = input2.commit;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أُزيلت الملفات عند الإيداع ${commit} في تغيير لم تدمجه أنت. التطبيق يحذف الأتمتة.`;
+      case "de":
+        return `Die Dateien wurden bei ${commit} durch eine Änderung entfernt, die du nicht zusammengeführt hast. Übernehmen löscht die Automatisierung.`;
+      case "es":
+        return `Los archivos se quitaron en ${commit} con un cambio que no fusionaste tú. Aplicar elimina la automatización.`;
+      case "fr":
+        return `Les fichiers ont été retirés au commit ${commit}, dans une modification que vous n'avez pas fusionnée. Appliquer supprime l'automatisation.`;
+      case "ja":
+        return `あなたがマージしていない変更で、コミット ${commit} でファイルが削除されました。適用すると自動化が削除されます。`;
+      case "ko":
+        return `직접 병합하지 않은 변경으로 커밋 ${commit}에서 파일이 제거됐어요. 적용하면 자동화가 삭제돼요.`;
+      case "pt-BR":
+        return `Os arquivos foram removidos no commit ${commit}, em uma alteração que você não mesclou. Aplicar exclui a automação.`;
+      case "zh-Hans":
+        return `文件在提交 ${commit} 中被移除，该更改不是你合并的。应用会删除此自动化。`;
+      case "zh-Hant":
+        return `檔案在提交 ${commit} 中被移除，這項變更不是你合併的。套用會刪除此自動化。`;
+      case "en-XA":
+        return `[Ţĥé ƒîļéš ŵéŕé ŕéɱöṽéð áţ ${commit} îñ á çĥáñĝé ýöû ðîð ñöţ ɱéŕĝé. Åþþļý ðéļéţéš ţĥé áûţöɱáţîöñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The files were removed at ‬${commit}‮ in a change you did not merge. Apply deletes the automation.‬`;
+    }
+    return `The files were removed at ${commit} in a change you did not merge. Apply deletes the automation.`;
+  }
+  function projectFilesRuleDelete(input2) {
+    const json = input2.json;
+    const md = input2.md;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تأتي هذه الأتمتة من ${json} و${md} في مستودع المشروع. لحذفها، أزل هذين الملفين من فرعه الافتراضي.`;
+      case "de":
+        return `Diese Automatisierung stammt aus ${json} und ${md} im Repository des Projekts. Entferne diese Dateien vom Standardbranch, um sie zu löschen.`;
+      case "es":
+        return `Esta automatización viene de ${json} y ${md} en el repositorio del proyecto. Para eliminarla, quita esos archivos de su rama predeterminada.`;
+      case "fr":
+        return `Cette automatisation vient de ${json} et ${md} dans le dépôt du projet. Pour la supprimer, retirez ces fichiers de sa branche par défaut.`;
+      case "ja":
+        return `この自動化はプロジェクトのリポジトリにある ${json} と ${md} から来ています。削除するには、デフォルトブランチからこれらのファイルを削除してください。`;
+      case "ko":
+        return `이 자동화는 프로젝트 저장소의 ${json} 및 ${md}에서 와요. 삭제하려면 기본 브랜치에서 이 파일들을 제거하세요.`;
+      case "pt-BR":
+        return `Esta automação vem de ${json} e ${md} no repositório do projeto. Para excluí-la, remova esses arquivos do branch padrão.`;
+      case "zh-Hans":
+        return `此自动化来自项目仓库中的 ${json} 和 ${md}。请从默认分支中移除这些文件来删除它。`;
+      case "zh-Hant":
+        return `此自動化來自專案儲存庫中的 ${json} 和 ${md}。請從預設分支移除這些檔案來刪除它。`;
+      case "en-XA":
+        return `[Ţĥîš áûţöɱáţîöñ çöɱéš ƒŕöɱ ${json} áñð ${md} îñ ţĥé þŕöĵéçţ'š ŕéþöšîţöŕý. Ŕéɱöṽé ţĥöšé ƒîļéš ƒŕöɱ îţš ðéƒáûļţ ƀŕáñçĥ ţö ðéļéţé îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This automation comes from ‬${json}‮ and ‬${md}‮ in the project's repository. Remove those files from its default branch to delete it.‬`;
+    }
+    return `This automation comes from ${json} and ${md} in the project's repository. Remove those files from its default branch to delete it.`;
+  }
+  function projectFilesRuleRefused(input2) {
+    const json = input2.json;
+    const md = input2.md;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تأتي هذه الأتمتة من ${json} و${md} في مستودع المشروع. لتغييرها، غيّر هذين الملفين في فرعه الافتراضي.`;
+      case "de":
+        return `Diese Automatisierung stammt aus ${json} und ${md} im Repository des Projekts. Ändere diese Dateien auf dem Standardbranch, um sie zu ändern.`;
+      case "es":
+        return `Esta automatización viene de ${json} y ${md} en el repositorio del proyecto. Para cambiarla, cambia esos archivos en su rama predeterminada.`;
+      case "fr":
+        return `Cette automatisation vient de ${json} et ${md} dans le dépôt du projet. Pour la modifier, modifiez ces fichiers sur sa branche par défaut.`;
+      case "ja":
+        return `この自動化はプロジェクトのリポジトリにある ${json} と ${md} から来ています。変更するには、デフォルトブランチのこれらのファイルを変更してください。`;
+      case "ko":
+        return `이 자동화는 프로젝트 저장소의 ${json} 및 ${md}에서 와요. 바꾸려면 기본 브랜치에서 이 파일들을 바꾸세요.`;
+      case "pt-BR":
+        return `Esta automação vem de ${json} e ${md} no repositório do projeto. Para alterá-la, altere esses arquivos no branch padrão.`;
+      case "zh-Hans":
+        return `此自动化来自项目仓库中的 ${json} 和 ${md}。请在默认分支上修改这些文件来更改它。`;
+      case "zh-Hant":
+        return `此自動化來自專案儲存庫中的 ${json} 和 ${md}。請在預設分支上修改這些檔案來變更它。`;
+      case "en-XA":
+        return `[Ţĥîš áûţöɱáţîöñ çöɱéš ƒŕöɱ ${json} áñð ${md} îñ ţĥé þŕöĵéçţ'š ŕéþöšîţöŕý. Çĥáñĝé ţĥöšé ƒîļéš öñ îţš ðéƒáûļţ ƀŕáñçĥ ţö çĥáñĝé îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This automation comes from ‬${json}‮ and ‬${md}‮ in the project's repository. Change those files on its default branch to change it.‬`;
+    }
+    return `This automation comes from ${json} and ${md} in the project's repository. Change those files on its default branch to change it.`;
+  }
+  function projectFilesSetup(input2) {
+    const json = input2.json;
+    const md = input2.md;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تأتي هذه الأتمتة من ملفات المستودع. لتغيير اسمها أو أوقاتها أو موجّهها، غيّر ${json} و${md} في الفرع الافتراضي.`;
+      case "de":
+        return `Diese Automatisierung stammt aus den Dateien des Repositorys. Um Namen, Zeiten oder Prompt zu ändern, ändere ${json} und ${md} auf dem Standardbranch.`;
+      case "es":
+        return `Esta automatización viene de los archivos del repositorio. Para cambiar su nombre, horarios o instrucción, cambia ${json} y ${md} en la rama predeterminada.`;
+      case "fr":
+        return `Cette automatisation vient des fichiers du dépôt. Pour modifier son nom, ses horaires ou sa consigne, modifiez ${json} et ${md} sur la branche par défaut.`;
+      case "ja":
+        return `この自動化はリポジトリのファイルから来ています。名前、時刻、プロンプトを変更するには、デフォルトブランチの ${json} と ${md} を変更してください。`;
+      case "ko":
+        return `이 자동화는 저장소의 파일에서 와요. 이름, 시간, 프롬프트를 바꾸려면 기본 브랜치에서 ${json} 및 ${md}을(를) 바꾸세요.`;
+      case "pt-BR":
+        return `Esta automação vem dos arquivos do repositório. Para alterar o nome, os horários ou o prompt, altere ${json} e ${md} no branch padrão.`;
+      case "zh-Hans":
+        return `此自动化来自仓库的文件。要更改其名称、时间或提示词，请在默认分支上修改 ${json} 和 ${md}。`;
+      case "zh-Hant":
+        return `此自動化來自儲存庫的檔案。若要變更它的名稱、時間或提示詞，請在預設分支上修改 ${json} 和 ${md}。`;
+      case "en-XA":
+        return `[Ţĥîš áûţöɱáţîöñ çöɱéš ƒŕöɱ ţĥé ŕéþöšîţöŕý'š ƒîļéš. Ţö çĥáñĝé îţš ñáɱé, ţîɱéš öŕ þŕöɱþţ, çĥáñĝé ${json} áñð ${md} öñ ţĥé ðéƒáûļţ ƀŕáñçĥ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This automation comes from the repository's files. To change its name, times or prompt, change ‬${json}‮ and ‬${md}‮ on the default branch.‬`;
+    }
+    return `This automation comes from the repository's files. To change its name, times or prompt, change ${json} and ${md} on the default branch.`;
+  }
+  function projectFilesSource(input2) {
+    const commit = input2.commit;
+    const file = input2.file;
+    switch (currentLanguage()) {
+      case "ar":
+        return `من ${file} عند الإيداع ${commit}`;
+      case "de":
+        return `Aus ${file} bei ${commit}`;
+      case "es":
+        return `De ${file} en ${commit}`;
+      case "fr":
+        return `Depuis ${file} au commit ${commit}`;
+      case "ja":
+        return `${file}（コミット ${commit}）から`;
+      case "ko":
+        return `${file}, 커밋 ${commit}에서`;
+      case "pt-BR":
+        return `De ${file} no commit ${commit}`;
+      case "zh-Hans":
+        return `来自 ${file}，提交 ${commit}`;
+      case "zh-Hant":
+        return `來自 ${file}，提交 ${commit}`;
+      case "en-XA":
+        return `[Ƒŕöɱ ${file} áţ ${commit} ~~~]`;
+      case "ar-XB":
+        return `‮From ‬${file}‮ at ‬${commit}`;
+    }
+    return `From ${file} at ${commit}`;
+  }
+  function projectFilesUpdateApp() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تأتي هذه الأتمتة من ملفات مشروع لا يستطيع هذا الإصدار من التطبيق عرضها. حدّث التطبيق لتغييرها.`;
+      case "de":
+        return `Diese Automatisierung stammt aus den Dateien eines Projekts, die diese Version der App nicht anzeigen kann. Aktualisiere die App, um sie zu ändern.`;
+      case "es":
+        return `Esta automatización viene de los archivos de un proyecto, que esta versión de la app no puede mostrar. Actualiza la app para cambiarla.`;
+      case "fr":
+        return `Cette automatisation vient des fichiers d'un projet, que cette version de l'app ne peut pas afficher. Mettez l'app à jour pour la modifier.`;
+      case "ja":
+        return `この自動化はプロジェクトのファイルから来ていて、このバージョンのアプリでは表示できません。変更するにはアプリをアップデートしてください。`;
+      case "ko":
+        return `이 자동화는 프로젝트 파일에서 오는데, 이 버전의 앱에서는 보여 줄 수 없어요. 바꾸려면 앱을 업데이트하세요.`;
+      case "pt-BR":
+        return `Esta automação vem dos arquivos de um projeto, que esta versão do app não consegue mostrar. Atualize o app para alterá-la.`;
+      case "zh-Hans":
+        return `此自动化来自项目的文件，此版本的应用无法显示。请更新应用后再更改它。`;
+      case "zh-Hant":
+        return `此自動化來自專案的檔案，這個版本的 App 無法顯示。請更新 App 後再變更它。`;
+      case "en-XA":
+        return `[Ţĥîš áûţöɱáţîöñ çöɱéš ƒŕöɱ á þŕöĵéçţ'š ƒîļéš, ŵĥîçĥ ţĥîš ṽéŕšîöñ öƒ ţĥé áþþ çáññöţ šĥöŵ. Ûþðáţé ţĥé áþþ ţö çĥáñĝé îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This automation comes from a project's files, which this version of the app cannot show. Update the app to change it.‬`;
+    }
+    return `This automation comes from a project's files, which this version of the app cannot show. Update the app to change it.`;
   }
   function projectsContributionBuildLocally(input2) {
     const count = formatNumber(input2.count);
@@ -136098,6 +137084,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     policySourceParent,
     policySourceProject,
     policySourceTask,
+    projectFilesAfter,
+    projectFilesApply,
+    projectFilesApplyFailed,
+    projectFilesBefore,
+    projectFilesFaultBadKey,
+    projectFilesFaultEmptyPrompt,
+    projectFilesFaultGrant,
+    projectFilesFaultInvalid,
+    projectFilesFaultNotJson,
+    projectFilesFaultNotText,
+    projectFilesFaultPassed,
+    projectFilesFaultTimeZone,
+    projectFilesFaultTimesApart,
+    projectFilesFaultTooLarge,
+    projectFilesFaultTooOften,
+    projectFilesFaultUnknownFile,
+    projectFilesFaultUnknownKey,
+    projectFilesFaultUnpaired,
+    projectFilesFaultsTitle,
+    projectFilesHeldRule,
+    projectFilesHeldSettings,
+    projectFilesMergeAdd,
+    projectFilesMergeBoth,
+    projectFilesMergeOther,
+    projectFilesMergePrompt,
+    projectFilesMergeRemove,
+    projectFilesMergeSettings,
+    projectFilesMergeTimes,
+    projectFilesPending,
+    projectFilesPendingRemoved,
+    projectFilesRuleDelete,
+    projectFilesRuleRefused,
+    projectFilesSetup,
+    projectFilesSource,
+    projectFilesUpdateApp,
     projectsContributionBuildLocally,
     projectsHost,
     projectsMoveAfterNew,
@@ -140428,6 +141449,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "policySourceParent": [],
     "policySourceProject": [],
     "policySourceTask": [],
+    "projectFilesAfter": [],
+    "projectFilesApply": [],
+    "projectFilesApplyFailed": [],
+    "projectFilesBefore": [],
+    "projectFilesFaultBadKey": ["path"],
+    "projectFilesFaultEmptyPrompt": ["path"],
+    "projectFilesFaultGrant": ["key", "path"],
+    "projectFilesFaultInvalid": ["field", "path"],
+    "projectFilesFaultNotJson": ["path"],
+    "projectFilesFaultNotText": ["path"],
+    "projectFilesFaultPassed": ["path"],
+    "projectFilesFaultTimeZone": ["path", "zone"],
+    "projectFilesFaultTimesApart": ["minutes", "path"],
+    "projectFilesFaultTooLarge": ["limit", "path"],
+    "projectFilesFaultTooOften": ["minutes", "path"],
+    "projectFilesFaultUnknownFile": ["path"],
+    "projectFilesFaultUnknownKey": ["key", "path"],
+    "projectFilesFaultUnpaired": ["missing", "path"],
+    "projectFilesFaultsTitle": ["commit"],
+    "projectFilesHeldRule": ["rule"],
+    "projectFilesHeldSettings": [],
+    "projectFilesMergeAdd": ["rule"],
+    "projectFilesMergeBoth": ["rule"],
+    "projectFilesMergeOther": ["path"],
+    "projectFilesMergePrompt": ["rule"],
+    "projectFilesMergeRemove": ["rule"],
+    "projectFilesMergeSettings": [],
+    "projectFilesMergeTimes": ["rule"],
+    "projectFilesPending": ["commit"],
+    "projectFilesPendingRemoved": ["commit"],
+    "projectFilesRuleDelete": ["json", "md"],
+    "projectFilesRuleRefused": ["json", "md"],
+    "projectFilesSetup": ["json", "md"],
+    "projectFilesSource": ["commit", "file"],
+    "projectFilesUpdateApp": [],
     "projectsContributionBuildLocally": ["count", "project"],
     "projectsHost": [],
     "projectsMoveAfterNew": ["key"],

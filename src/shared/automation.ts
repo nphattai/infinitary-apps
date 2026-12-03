@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SERVED_LOCALE, servedNumber } from "./i18n/format.ts";
 import { fencedListReminder, fencedSpans } from "./outsideData";
+import { projectFileFaultSchema } from "./projectFiles";
 
 /**
  * Automation (docs/automation.md): the schedules Firstmate runs, as rules a
@@ -178,8 +179,51 @@ export const automationRuleSchema = z.strictObject({
    * edits or deletes it; Pause and Resume still work.
    */
   brought: z.literal("heartbeat").optional(),
+  /**
+   * The project file that declares the rule (docs/project-files.md): its
+   * repository by id and name, the rule's two files, and the default-branch
+   * commit whose text it runs. Its name, schedule, prompt and project change
+   * only in that file; absent on a rule saved in the app.
+   */
+  source: z
+    .strictObject({
+      repoId: z.string(),
+      repository: z.string(),
+      json: z.string(),
+      md: z.string(),
+      commit: z.string(),
+    })
+    .optional(),
+  /**
+   * A change to that file the captain did not merge, which runs only after
+   * their Apply (`inf:automation:apply` with its commit): the file's new
+   * name, schedule and prompt, or `removed` when the change removed the files.
+   */
+  pending: z
+    .union([
+      z.strictObject({
+        commit: z.string(),
+        name: z.string(),
+        spec: automationSpecSchema,
+        prompt: z.string(),
+      }),
+      z.strictObject({ commit: z.string(), removed: z.literal(true) }),
+    ])
+    .optional(),
 });
 export type AutomationRule = z.infer<typeof automationRuleSchema>;
+
+/**
+ * Faults in one repository's project files at the default-branch commit
+ * last read (docs/project-files.md, "Faults"): what Settings → Projects
+ * names. A repository with none is left out.
+ */
+export const automationFileFaultsSchema = z.strictObject({
+  repoId: z.string(),
+  commit: z.string(),
+  faults: z.array(projectFileFaultSchema),
+});
+export type AutomationFileFaults = z.infer<typeof automationFileFaultsSchema>;
 
 /**
  * Every rule, or why they cannot be read now with the rules last read: an
@@ -188,12 +232,18 @@ export type AutomationRule = z.infer<typeof automationRuleSchema>;
  * panel").
  */
 export const automationListSchema = z.discriminatedUnion("state", [
-  z.strictObject({ state: z.literal("ready"), rules: z.array(automationRuleSchema) }),
+  z.strictObject({
+    state: z.literal("ready"),
+    rules: z.array(automationRuleSchema),
+    /** Faults in project files, by repository (`project-file-rules`); absent when none. */
+    files: z.array(automationFileFaultsSchema).optional(),
+  }),
   z.strictObject({
     state: z.literal("unavailable"),
     reason: z.string(),
     /** The rules as they were last read, since this app started; empty before any read. */
     rules: z.array(automationRuleSchema),
+    files: z.array(automationFileFaultsSchema).optional(),
   }),
 ]);
 export type AutomationList = z.infer<typeof automationListSchema>;
@@ -250,6 +300,8 @@ export const automationRunSchema = z.strictObject({
    * ended without words, and on a run handled before runs kept them.
    */
   found: z.string().optional(),
+  /** The commit a project file rule's run took its text from; absent on an app rule's run. */
+  sourceCommit: z.string().optional(),
 });
 export type AutomationRun = z.infer<typeof automationRunSchema>;
 

@@ -1,5 +1,5 @@
 ---
-source: 5bb58bc3c84dc227
+source: 3d160e079879448b
 title: Automação
 description: Dê ao seu imediato um pedido que roda em um horário marcado ou quando algo acontece, e pause, mude ou releia qualquer um deles em Ajustes.
 ---
@@ -82,6 +82,19 @@ Uma automação que se repete e que o seu imediato cria por conta própria esper
   Você também pode buscar **Pausar todas as automações** na busca de comandos.
 - **Excluir** e depois **Excluir de vez** a remove junto com o histórico.
   As tarefas e os cartões que ela gerou ficam.
+
+## Automações dos arquivos de um projeto {#automations-from-a-projects-files}
+
+Um projeto pode guardar automações ao lado do código, numa pasta `.infinitary` na raiz do repositório.
+Cada automação são dois arquivos em `.infinitary/rules`: um arquivo `.json` com o nome e quando ela roda, e um arquivo `.md` com a mensagem.
+O Infinitary os lê do branch padrão do projeto e os mostra em **Ajustes → Automação**, com o arquivo e a versão de onde vieram.
+
+- Uma automação nova dos arquivos de um projeto começa como rascunho e só roda depois que você a ativa.
+- Para mudar o nome, os horários ou a mensagem, mude os arquivos no branch padrão.
+  **Configuração** mostra os arquivos, mas não os edita.
+- Uma mudança que você mesmo mesclou vale na hora.
+  Qualquer outra mudança espera: a automação mostra **Antes**, **Depois** e **Aplicar**, e continua rodando o que você aprovou até você escolher **Aplicar**.
+- Um arquivo que o Infinitary não consegue usar aparece na página do projeto em **Ajustes → Projetos**, e a automação que ele declara mantém a última versão aplicada.
 
 ## Quando o Infinitary está fechado {#when-infinitary-is-closed}
 

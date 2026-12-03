@@ -33,6 +33,7 @@ import {
 } from "./placement";
 import { planPartsSchema } from "./planParts";
 import { privateSiteSchema } from "./privateSites";
+import { PROJECT_FILE_CHANGES_KEPT, projectFileChangeSchema } from "./projectFiles";
 import { putOffUntilSchema } from "./putOff";
 import { reasoningSchema } from "./reasoning";
 import { keptRecoveryWaySchema, workWaitSchema } from "./recovery";
@@ -1581,6 +1582,8 @@ export const workOrders = {
           base: commitSchema,
           added: z.number().int().nonnegative(),
           deleted: z.number().int().nonnegative(),
+          /** What the change does under `.infinitary/`; absent from an older computer. */
+          projectFiles: z.array(projectFileChangeSchema).max(PROJECT_FILE_CHANGES_KEPT).optional(),
         })
         .optional(),
       /**

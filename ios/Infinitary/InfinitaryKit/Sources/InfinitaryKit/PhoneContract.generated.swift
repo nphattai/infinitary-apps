@@ -38,6 +38,7 @@ public enum PhoneContract {
     public static let ownThemesWorked = "own-themes-worked"
     public static let crewGrouping = "crew-grouping"
     public static let automationSeveralTimes = "automation-several-times"
+    public static let projectFileRules = "project-file-rules"
     public static let sentPictures = "sent-pictures"
     public static let sentFiles = "sent-files"
     public static let pictureSets = "message-picture-sets"
@@ -139,6 +140,7 @@ public enum PhoneRequest: String, Sendable {
     case automationHistory = "inf:automation:history"
     case automationPreview = "inf:automation:preview"
     case automationProjects = "inf:projects:list"
+    case automationApply = "inf:automation:apply"
     case automationState = "inf:automation:state"
     case automationPauseAll = "inf:automation:pause-all"
     case automationSave = "inf:automation:save"
@@ -158,7 +160,7 @@ public enum PhoneRequest: String, Sendable {
     case ownThemes = "inf:settings:own-themes:get"
     case sentPicture = "inf:pictures:sent"
     public var changes: Bool {
-        switch self { case .converse, .run, .pin, .steer, .interrupt, .secretEnroll, .secretDecide, .secretKeep, .secretBring, .signIn, .signInReturn, .signInCancel, .integrationRemove, .keepClient, .integrationCheck, .automationState, .automationPauseAll, .automationSave, .projectConfigure, .runbookSet, .homeUpdateInstall, .homeUpdateLater, .devicesPush, .takeBack, .crewGroupingSet: true; default: false }
+        switch self { case .converse, .run, .pin, .steer, .interrupt, .secretEnroll, .secretDecide, .secretKeep, .secretBring, .signIn, .signInReturn, .signInCancel, .integrationRemove, .keepClient, .integrationCheck, .automationApply, .automationState, .automationPauseAll, .automationSave, .projectConfigure, .runbookSet, .homeUpdateInstall, .homeUpdateLater, .devicesPush, .takeBack, .crewGroupingSet: true; default: false }
     }
 }
 

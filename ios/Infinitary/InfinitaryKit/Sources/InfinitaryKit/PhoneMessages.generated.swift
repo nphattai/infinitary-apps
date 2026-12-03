@@ -3076,6 +3076,41 @@ public enum PhoneMessages {
     public static func `policySourceParent`() -> String { PhoneWords.format("policySourceParent", []) }
     public static func `policySourceProject`() -> String { PhoneWords.format("policySourceProject", []) }
     public static func `policySourceTask`() -> String { PhoneWords.format("policySourceTask", []) }
+    public static func `projectFilesAfter`() -> String { PhoneWords.format("projectFilesAfter", []) }
+    public static func `projectFilesApply`() -> String { PhoneWords.format("projectFilesApply", []) }
+    public static func `projectFilesApplyFailed`() -> String { PhoneWords.format("projectFilesApplyFailed", []) }
+    public static func `projectFilesBefore`() -> String { PhoneWords.format("projectFilesBefore", []) }
+    public static func `projectFilesFaultBadKey`(`path`: String) -> String { PhoneWords.format("projectFilesFaultBadKey", [`path`]) }
+    public static func `projectFilesFaultEmptyPrompt`(`path`: String) -> String { PhoneWords.format("projectFilesFaultEmptyPrompt", [`path`]) }
+    public static func `projectFilesFaultGrant`(`key`: String, `path`: String) -> String { PhoneWords.format("projectFilesFaultGrant", [`key`, `path`]) }
+    public static func `projectFilesFaultInvalid`(`field`: String, `path`: String) -> String { PhoneWords.format("projectFilesFaultInvalid", [`field`, `path`]) }
+    public static func `projectFilesFaultNotJson`(`path`: String) -> String { PhoneWords.format("projectFilesFaultNotJson", [`path`]) }
+    public static func `projectFilesFaultNotText`(`path`: String) -> String { PhoneWords.format("projectFilesFaultNotText", [`path`]) }
+    public static func `projectFilesFaultPassed`(`path`: String) -> String { PhoneWords.format("projectFilesFaultPassed", [`path`]) }
+    public static func `projectFilesFaultTimeZone`(`path`: String, `zone`: String) -> String { PhoneWords.format("projectFilesFaultTimeZone", [`path`, `zone`]) }
+    public static func `projectFilesFaultTimesApart`(`minutes`: String, `path`: String) -> String { PhoneWords.format("projectFilesFaultTimesApart", [`minutes`, `path`]) }
+    public static func `projectFilesFaultTooLarge`(`limit`: String, `path`: String) -> String { PhoneWords.format("projectFilesFaultTooLarge", [`limit`, `path`]) }
+    public static func `projectFilesFaultTooOften`(`minutes`: String, `path`: String) -> String { PhoneWords.format("projectFilesFaultTooOften", [`minutes`, `path`]) }
+    public static func `projectFilesFaultUnknownFile`(`path`: String) -> String { PhoneWords.format("projectFilesFaultUnknownFile", [`path`]) }
+    public static func `projectFilesFaultUnknownKey`(`key`: String, `path`: String) -> String { PhoneWords.format("projectFilesFaultUnknownKey", [`key`, `path`]) }
+    public static func `projectFilesFaultUnpaired`(`missing`: String, `path`: String) -> String { PhoneWords.format("projectFilesFaultUnpaired", [`missing`, `path`]) }
+    public static func `projectFilesFaultsTitle`(`commit`: String) -> String { PhoneWords.format("projectFilesFaultsTitle", [`commit`]) }
+    public static func `projectFilesHeldRule`(`rule`: String) -> String { PhoneWords.format("projectFilesHeldRule", [`rule`]) }
+    public static func `projectFilesHeldSettings`() -> String { PhoneWords.format("projectFilesHeldSettings", []) }
+    public static func `projectFilesMergeAdd`(`rule`: String) -> String { PhoneWords.format("projectFilesMergeAdd", [`rule`]) }
+    public static func `projectFilesMergeBoth`(`rule`: String) -> String { PhoneWords.format("projectFilesMergeBoth", [`rule`]) }
+    public static func `projectFilesMergeOther`(`path`: String) -> String { PhoneWords.format("projectFilesMergeOther", [`path`]) }
+    public static func `projectFilesMergePrompt`(`rule`: String) -> String { PhoneWords.format("projectFilesMergePrompt", [`rule`]) }
+    public static func `projectFilesMergeRemove`(`rule`: String) -> String { PhoneWords.format("projectFilesMergeRemove", [`rule`]) }
+    public static func `projectFilesMergeSettings`() -> String { PhoneWords.format("projectFilesMergeSettings", []) }
+    public static func `projectFilesMergeTimes`(`rule`: String) -> String { PhoneWords.format("projectFilesMergeTimes", [`rule`]) }
+    public static func `projectFilesPending`(`commit`: String) -> String { PhoneWords.format("projectFilesPending", [`commit`]) }
+    public static func `projectFilesPendingRemoved`(`commit`: String) -> String { PhoneWords.format("projectFilesPendingRemoved", [`commit`]) }
+    public static func `projectFilesRuleDelete`(`json`: String, `md`: String) -> String { PhoneWords.format("projectFilesRuleDelete", [`json`, `md`]) }
+    public static func `projectFilesRuleRefused`(`json`: String, `md`: String) -> String { PhoneWords.format("projectFilesRuleRefused", [`json`, `md`]) }
+    public static func `projectFilesSetup`(`json`: String, `md`: String) -> String { PhoneWords.format("projectFilesSetup", [`json`, `md`]) }
+    public static func `projectFilesSource`(`commit`: String, `file`: String) -> String { PhoneWords.format("projectFilesSource", [`commit`, `file`]) }
+    public static func `projectFilesUpdateApp`() -> String { PhoneWords.format("projectFilesUpdateApp", []) }
     public static func `projectsContributionBuildLocally`(`count`: Int, `project`: String) -> String { PhoneWords.format("projectsContributionBuildLocally", [`count`, `project`]) }
     public static func `projectsHost`() -> String { PhoneWords.format("projectsHost", []) }
     public static func `projectsMoveAfterNew`(`key`: String) -> String { PhoneWords.format("projectsMoveAfterNew", [`key`]) }
@@ -8608,6 +8643,41 @@ extension PhoneWords {
         "policySourceParent": [],
         "policySourceProject": [],
         "policySourceTask": [],
+        "projectFilesAfter": [],
+        "projectFilesApply": [],
+        "projectFilesApplyFailed": [],
+        "projectFilesBefore": [],
+        "projectFilesFaultBadKey": ["path"],
+        "projectFilesFaultEmptyPrompt": ["path"],
+        "projectFilesFaultGrant": ["key", "path"],
+        "projectFilesFaultInvalid": ["field", "path"],
+        "projectFilesFaultNotJson": ["path"],
+        "projectFilesFaultNotText": ["path"],
+        "projectFilesFaultPassed": ["path"],
+        "projectFilesFaultTimeZone": ["path", "zone"],
+        "projectFilesFaultTimesApart": ["minutes", "path"],
+        "projectFilesFaultTooLarge": ["limit", "path"],
+        "projectFilesFaultTooOften": ["minutes", "path"],
+        "projectFilesFaultUnknownFile": ["path"],
+        "projectFilesFaultUnknownKey": ["key", "path"],
+        "projectFilesFaultUnpaired": ["missing", "path"],
+        "projectFilesFaultsTitle": ["commit"],
+        "projectFilesHeldRule": ["rule"],
+        "projectFilesHeldSettings": [],
+        "projectFilesMergeAdd": ["rule"],
+        "projectFilesMergeBoth": ["rule"],
+        "projectFilesMergeOther": ["path"],
+        "projectFilesMergePrompt": ["rule"],
+        "projectFilesMergeRemove": ["rule"],
+        "projectFilesMergeSettings": [],
+        "projectFilesMergeTimes": ["rule"],
+        "projectFilesPending": ["commit"],
+        "projectFilesPendingRemoved": ["commit"],
+        "projectFilesRuleDelete": ["json", "md"],
+        "projectFilesRuleRefused": ["json", "md"],
+        "projectFilesSetup": ["json", "md"],
+        "projectFilesSource": ["commit", "file"],
+        "projectFilesUpdateApp": [],
         "projectsContributionBuildLocally": ["count", "project"],
         "projectsHost": [],
         "projectsMoveAfterNew": ["key"],

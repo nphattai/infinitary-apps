@@ -78,7 +78,15 @@ export type ScheduleRecord = {
    * "Standing answers to offers to start work"); absent when it has none.
    */
   standingStarts?: AutomationStandingStarts;
+  /**
+   * The project file that declares this rule (docs/project-files.md): its
+   * repository, its key (the file name) and the default-branch commit whose
+   * text it runs. Absent on a rule saved in the app.
+   */
+  source?: RuleSource;
 };
+
+export type RuleSource = { repoId: string; key: string; commit: string };
 
 export type RuleState = "draft" | "enabled" | "paused" | "completed";
 
@@ -118,6 +126,8 @@ export type ScheduleRun = {
   prompt: string;
   /** The events an event rule's run carries, each by its own id; absent on a scheduled run. */
   events?: AutomationEventItem[];
+  /** The commit a project file rule's run took its text from; absent on an app rule's. */
+  sourceCommit?: string;
 };
 
 export type RecordedRun = ScheduleRun & {
@@ -174,6 +184,9 @@ type Row = {
   card_id: string | null;
   task_id: string | null;
   standing_starts: string | null;
+  source_repo: string | null;
+  source_key: string | null;
+  source_commit: string | null;
 };
 
 type RunRow = {
@@ -193,6 +206,7 @@ type RunRow = {
   cards: string | null;
   events: string | null;
   found: string | null;
+  source_commit: string | null;
 };
 
 function itemsOf(json: string | null): AutomationEventItem[] | undefined {
@@ -238,6 +252,7 @@ function runOf(row: RunRow): RecordedRun {
     tasks: idsOf(row.tasks),
     cards: idsOf(row.cards),
     ...(row.found ? { found: row.found } : {}),
+    ...(row.source_commit ? { sourceCommit: row.source_commit } : {}),
   };
 }
 
@@ -328,6 +343,9 @@ function fromRow(row: Row): ScheduleRecord {
     ...(row.task_id !== null ? { task: row.task_id } : {}),
     ...standingStartsOf(row.standing_starts),
     ...(row.id === HEARTBEAT_RULE_ID ? { brought: "heartbeat" as const } : {}),
+    ...(row.source_repo && row.source_key && row.source_commit
+      ? { source: { repoId: row.source_repo, key: row.source_key, commit: row.source_commit } }
+      : {}),
   };
 }
 
@@ -344,6 +362,28 @@ function standingStartsOf(column: string | null): { standingStarts?: AutomationS
   }
 }
 
+/**
+ * A file rule's source columns, named and valued; an app rule writes none,
+ * so its statements stay the ones a profile from before the columns takes,
+ * as the migration tests that write rules on an older schema do.
+ */
+function sourceColumns(record: ScheduleRecord): {
+  names: string;
+  marks: string;
+  set: string;
+  values: string[];
+} {
+  const source = record.source;
+  if (!source) return { names: "", marks: "", set: "", values: [] };
+  return {
+    // i18n-exempt: SQL, never shown to a person
+    names: ", source_repo, source_key, source_commit",
+    marks: ", ?, ?, ?",
+    set: ", source_repo = ?, source_key = ?, source_commit = ?",
+    values: [source.repoId, source.key, source.commit],
+  };
+}
+
 function standingStartsColumn(record: ScheduleRecord): string | null {
   const answers = record.standingStarts;
   return answers && Object.keys(answers).length > 0 ? JSON.stringify(answers) : null;
@@ -353,10 +393,11 @@ export class ScheduleStore {
   constructor(private readonly db: AppDatabase) {}
 
   insert(record: ScheduleRecord): void {
+    const source = sourceColumns(record);
     this.db
       .prepare(
-        `INSERT INTO schedules (id, spec_kind, interval_minutes, hour, minute, at, days, time_zone, event_integration, event_name, event_filter, event_waits_for, also_at, prompt, next_fire, created_at, captain_requested, name, state, revision, project_id, event_cursor, event_connection, card_id, task_id, standing_starts)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO schedules (id, spec_kind, interval_minutes, hour, minute, at, days, time_zone, event_integration, event_name, event_filter, event_waits_for, also_at, prompt, next_fire, created_at, captain_requested, name, state, revision, project_id, event_cursor, event_connection, card_id, task_id, standing_starts${source.names})
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${source.marks})`,
       )
       .run(
         record.id,
@@ -374,15 +415,18 @@ export class ScheduleStore {
         record.card ?? null,
         record.task ?? null,
         standingStartsColumn(record),
+        ...source.values,
       );
   }
 
   save(record: ScheduleRecord): void {
+    const source = sourceColumns(record);
     this.db
       .prepare(
         `UPDATE schedules SET spec_kind = ?, interval_minutes = ?, hour = ?, minute = ?, at = ?, days = ?, time_zone = ?,
            event_integration = ?, event_name = ?, event_filter = ?, event_waits_for = ?, also_at = ?, prompt = ?, next_fire = ?, captain_requested = ?, name = ?, state = ?,
-           revision = ?, project_id = ?, event_cursor = ?, event_connection = ?, card_id = ?, task_id = ?, standing_starts = ? WHERE id = ?`,
+           revision = ?, project_id = ?, event_cursor = ?, event_connection = ?, card_id = ?, task_id = ?, standing_starts = ?${source.set}
+           WHERE id = ?`,
       )
       .run(
         ...specColumns(record.spec),
@@ -398,6 +442,7 @@ export class ScheduleStore {
         record.card ?? null,
         record.task ?? null,
         standingStartsColumn(record),
+        ...source.values,
         record.id,
       );
   }
@@ -418,10 +463,12 @@ export class ScheduleStore {
     deliver: (runId: number) => number | null,
   ): boolean {
     return this.db.transaction(() => {
+      // As `sourceColumns`: an app rule's run names no source column.
+      const source = run.sourceCommit === undefined ? "" : ", source_commit";
       const inserted = this.db
         .prepare(
-          `INSERT OR IGNORE INTO schedule_runs (schedule_id, revision, planned_at, fired_at, catch_up, missed, prompt, events, delivery)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'waiting')`,
+          `INSERT OR IGNORE INTO schedule_runs (schedule_id, revision, planned_at, fired_at, catch_up, missed, prompt, events${source}, delivery)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?${source ? ", ?" : ""}, 'waiting')`,
         )
         .run(
           run.scheduleId,
@@ -432,6 +479,7 @@ export class ScheduleStore {
           run.missed,
           run.prompt,
           run.events ? JSON.stringify(run.events) : null,
+          ...(run.sourceCommit === undefined ? [] : [run.sourceCommit]),
         );
       this.advance(run.scheduleId, next);
       this.trim(run.scheduleId, now);
@@ -673,6 +721,16 @@ export class ScheduleStore {
 
   list(): ScheduleRecord[] {
     const rows = this.db.prepare("SELECT * FROM schedules ORDER BY created_at").all() as Row[];
+    return rows.map(fromRow);
+  }
+
+  /** The rules a repository's project files declare (docs/project-files.md). */
+  fromRepository(repoId: string): ScheduleRecord[] {
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      "SELECT * FROM schedules WHERE source_repo = ? ORDER BY created_at",
+    ).all(repoId) as Row[];
     return rows.map(fromRow);
   }
 

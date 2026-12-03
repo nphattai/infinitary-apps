@@ -996,7 +996,7 @@ var PhoneSettingsWords = (function(exports) {
   function time(args) {
     return new RegExp(`^${timeSource(args)}$`);
   }
-  function datetime(args) {
+  function datetime$1(args) {
     const opts = ["Z"];
     if (args.offset)
       opts.push(`([+-](?:[01]\\d|2[0-3]):[0-5]\\d)`);
@@ -1729,7 +1729,7 @@ ${content.join("\n")}
     $ZodStringFormat.init(inst, def);
   });
   const $ZodISODateTime = /* @__PURE__ */ $constructor("$ZodISODateTime", (inst, def) => {
-    def.pattern ?? (def.pattern = datetime(def));
+    def.pattern ?? (def.pattern = datetime$1(def));
     $ZodStringFormat.init(inst, def);
   });
   const $ZodISODate = /* @__PURE__ */ $constructor("$ZodISODate", (inst, def) => {
@@ -6294,6 +6294,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     };
     return inst;
   }
+  function datetime(params) {
+    return /* @__PURE__ */ _isoDateTime(ZodISODateTime, params);
+  }
   function formatNumber(value, options) {
     return value.toLocaleString(languageLocale(), options);
   }
@@ -6327,6 +6330,57 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (items.length <= 1) return items.join("");
     return `${items.slice(0, -1).join(", ")} ${join} ${items.at(-1)}`;
   }
+  const clock = string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+  const WEEKDAYS = [
+    "sunday",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday"
+  ];
+  const projectRuleWhenSchema = discriminatedUnion("kind", [
+    strictObject({ kind: literal("every"), minutes: number().int().min(1) }),
+    strictObject({
+      kind: literal("daily"),
+      times: array(clock).min(1),
+      timeZone: string().min(1).max(64).optional()
+    }),
+    strictObject({
+      kind: literal("weekly"),
+      days: array(_enum(WEEKDAYS)).min(1).max(7),
+      times: array(clock).min(1),
+      timeZone: string().min(1).max(64).optional()
+    }),
+    strictObject({ kind: literal("once"), at: datetime({ offset: true }) })
+  ]);
+  strictObject({
+    $schema: string().optional(),
+    name: string().trim().min(1).max(80),
+    when: projectRuleWhenSchema
+  });
+  strictObject({ $schema: string().optional() });
+  const projectFileFaultSchema = discriminatedUnion("kind", [
+    strictObject({ kind: literal("too-large"), path: string(), limit: number().int() }),
+    strictObject({ kind: literal("not-text"), path: string() }),
+    strictObject({ kind: literal("not-json"), path: string() }),
+    strictObject({ kind: literal("grant"), path: string(), key: string() }),
+    strictObject({ kind: literal("unknown-key"), path: string(), key: string() }),
+    strictObject({ kind: literal("invalid"), path: string(), field: string() }),
+    strictObject({ kind: literal("too-often"), path: string(), minutes: number().int() }),
+    strictObject({ kind: literal("times-apart"), path: string(), minutes: number().int() }),
+    strictObject({ kind: literal("time-zone"), path: string(), zone: string() }),
+    strictObject({ kind: literal("passed"), path: string() }),
+    strictObject({ kind: literal("empty-prompt"), path: string() }),
+    strictObject({ kind: literal("unpaired"), path: string(), missing: string() }),
+    strictObject({ kind: literal("bad-key"), path: string() }),
+    strictObject({ kind: literal("unknown-file"), path: string() })
+  ]);
+  strictObject({
+    path: string().min(1).max(512),
+    change: _enum(["add", "edit", "remove"])
+  });
   const hourSchema = number().int().min(0).max(23);
   const minuteSchema = number().int().min(0).max(59);
   const timeZoneSchema = string().min(1).max(64);
@@ -6433,15 +6487,53 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
      * heartbeat"): it comes and goes with that runbook's switch, and nobody
      * edits or deletes it; Pause and Resume still work.
      */
-    brought: literal("heartbeat").optional()
+    brought: literal("heartbeat").optional(),
+    /**
+     * The project file that declares the rule (docs/project-files.md): its
+     * repository by id and name, the rule's two files, and the default-branch
+     * commit whose text it runs. Its name, schedule, prompt and project change
+     * only in that file; absent on a rule saved in the app.
+     */
+    source: strictObject({
+      repoId: string(),
+      repository: string(),
+      json: string(),
+      md: string(),
+      commit: string()
+    }).optional(),
+    /**
+     * A change to that file the captain did not merge, which runs only after
+     * their Apply (`inf:automation:apply` with its commit): the file's new
+     * name, schedule and prompt, or `removed` when the change removed the files.
+     */
+    pending: union([
+      strictObject({
+        commit: string(),
+        name: string(),
+        spec: automationSpecSchema,
+        prompt: string()
+      }),
+      strictObject({ commit: string(), removed: literal(true) })
+    ]).optional()
+  });
+  const automationFileFaultsSchema = strictObject({
+    repoId: string(),
+    commit: string(),
+    faults: array(projectFileFaultSchema)
   });
   discriminatedUnion("state", [
-    strictObject({ state: literal("ready"), rules: array(automationRuleSchema) }),
+    strictObject({
+      state: literal("ready"),
+      rules: array(automationRuleSchema),
+      /** Faults in project files, by repository (`project-file-rules`); absent when none. */
+      files: array(automationFileFaultsSchema).optional()
+    }),
     strictObject({
       state: literal("unavailable"),
       reason: string(),
       /** The rules as they were last read, since this app started; empty before any read. */
-      rules: array(automationRuleSchema)
+      rules: array(automationRuleSchema),
+      files: array(automationFileFaultsSchema).optional()
     })
   ]);
   const AUTOMATION_UNREADABLE = "Your automations cannot be read right now.";
@@ -6483,7 +6575,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
      * handled it. Absent while it waits, when it was cancelled, when that turn
      * ended without words, and on a run handled before runs kept them.
      */
-    found: string().optional()
+    found: string().optional(),
+    /** The commit a project file rule's run took its text from; absent on an app rule's run. */
+    sourceCommit: string().optional()
   });
   strictObject({
     id: string().min(1).optional(),
@@ -7361,6 +7455,174 @@ ${events}` : prompt;
         return `‮Running as ‬${user}`;
     }
     return `Running as ${user}`;
+  }
+  function projectFilesAfter() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `بعد`;
+      case "de":
+        return `Nachher`;
+      case "es":
+        return `Después`;
+      case "fr":
+        return `Après`;
+      case "ja":
+        return `変更後`;
+      case "ko":
+        return `변경 후`;
+      case "pt-BR":
+        return `Depois`;
+      case "zh-Hans":
+        return `之后`;
+      case "zh-Hant":
+        return `之後`;
+      case "en-XA":
+        return `[Åƒţéŕ ~~]`;
+      case "ar-XB":
+        return `‮After‬`;
+    }
+    return `After`;
+  }
+  function projectFilesApply() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تطبيق`;
+      case "de":
+        return `Übernehmen`;
+      case "es":
+        return `Aplicar`;
+      case "fr":
+        return `Appliquer`;
+      case "ja":
+        return `適用`;
+      case "ko":
+        return `적용`;
+      case "pt-BR":
+        return `Aplicar`;
+      case "zh-Hans":
+        return `应用`;
+      case "zh-Hant":
+        return `套用`;
+      case "en-XA":
+        return `[Åþþļý ~~]`;
+      case "ar-XB":
+        return `‮Apply‬`;
+    }
+    return `Apply`;
+  }
+  function projectFilesPending(input) {
+    const commit = input.commit;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تغيّر الملف عند الإيداع ${commit} في تغيير لم تدمجه أنت. تعمل الأتمتة بالنص الذي وافقت عليه حتى تطبّق هذا التغيير.`;
+      case "de":
+        return `Die Datei hat sich bei ${commit} durch eine Änderung geändert, die du nicht zusammengeführt hast. Die Automatisierung läuft mit dem Text, den du freigegeben hast, bis du diese Änderung übernimmst.`;
+      case "es":
+        return `El archivo cambió en ${commit} con un cambio que no fusionaste tú. La automatización usa el texto que aprobaste hasta que apliques este cambio.`;
+      case "fr":
+        return `Le fichier a changé au commit ${commit}, dans une modification que vous n'avez pas fusionnée. L'automatisation utilise le texte que vous avez approuvé jusqu'à ce que vous appliquiez cette modification.`;
+      case "ja":
+        return `あなたがマージしていない変更で、コミット ${commit} でファイルが変わりました。この変更を適用するまで、自動化はあなたが承認したテキストで実行されます。`;
+      case "ko":
+        return `직접 병합하지 않은 변경으로 커밋 ${commit}에서 파일이 바뀌었어요. 이 변경을 적용할 때까지 자동화는 승인한 텍스트로 실행돼요.`;
+      case "pt-BR":
+        return `O arquivo mudou no commit ${commit}, em uma alteração que você não mesclou. A automação usa o texto que você aprovou até você aplicar esta alteração.`;
+      case "zh-Hans":
+        return `文件在提交 ${commit} 中被更改，该更改不是你合并的。在你应用此更改之前，自动化会运行你批准过的文本。`;
+      case "zh-Hant":
+        return `檔案在提交 ${commit} 中被變更，這項變更不是你合併的。在你套用這項變更之前，自動化會執行你核准過的文字。`;
+      case "en-XA":
+        return `[Ţĥé ƒîļé çĥáñĝéð áţ ${commit} îñ á çĥáñĝé ýöû ðîð ñöţ ɱéŕĝé. Ţĥé áûţöɱáţîöñ ŕûñš ţĥé ţéẋţ ýöû áþþŕöṽéð ûñţîļ ýöû áþþļý ţĥîš çĥáñĝé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The file changed at ‬${commit}‮ in a change you did not merge. The automation runs the text you approved until you apply this change.‬`;
+    }
+    return `The file changed at ${commit} in a change you did not merge. The automation runs the text you approved until you apply this change.`;
+  }
+  function projectFilesPendingRemoved(input) {
+    const commit = input.commit;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أُزيلت الملفات عند الإيداع ${commit} في تغيير لم تدمجه أنت. التطبيق يحذف الأتمتة.`;
+      case "de":
+        return `Die Dateien wurden bei ${commit} durch eine Änderung entfernt, die du nicht zusammengeführt hast. Übernehmen löscht die Automatisierung.`;
+      case "es":
+        return `Los archivos se quitaron en ${commit} con un cambio que no fusionaste tú. Aplicar elimina la automatización.`;
+      case "fr":
+        return `Les fichiers ont été retirés au commit ${commit}, dans une modification que vous n'avez pas fusionnée. Appliquer supprime l'automatisation.`;
+      case "ja":
+        return `あなたがマージしていない変更で、コミット ${commit} でファイルが削除されました。適用すると自動化が削除されます。`;
+      case "ko":
+        return `직접 병합하지 않은 변경으로 커밋 ${commit}에서 파일이 제거됐어요. 적용하면 자동화가 삭제돼요.`;
+      case "pt-BR":
+        return `Os arquivos foram removidos no commit ${commit}, em uma alteração que você não mesclou. Aplicar exclui a automação.`;
+      case "zh-Hans":
+        return `文件在提交 ${commit} 中被移除，该更改不是你合并的。应用会删除此自动化。`;
+      case "zh-Hant":
+        return `檔案在提交 ${commit} 中被移除，這項變更不是你合併的。套用會刪除此自動化。`;
+      case "en-XA":
+        return `[Ţĥé ƒîļéš ŵéŕé ŕéɱöṽéð áţ ${commit} îñ á çĥáñĝé ýöû ðîð ñöţ ɱéŕĝé. Åþþļý ðéļéţéš ţĥé áûţöɱáţîöñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The files were removed at ‬${commit}‮ in a change you did not merge. Apply deletes the automation.‬`;
+    }
+    return `The files were removed at ${commit} in a change you did not merge. Apply deletes the automation.`;
+  }
+  function projectFilesSetup(input) {
+    const json = input.json;
+    const md = input.md;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تأتي هذه الأتمتة من ملفات المستودع. لتغيير اسمها أو أوقاتها أو موجّهها، غيّر ${json} و${md} في الفرع الافتراضي.`;
+      case "de":
+        return `Diese Automatisierung stammt aus den Dateien des Repositorys. Um Namen, Zeiten oder Prompt zu ändern, ändere ${json} und ${md} auf dem Standardbranch.`;
+      case "es":
+        return `Esta automatización viene de los archivos del repositorio. Para cambiar su nombre, horarios o instrucción, cambia ${json} y ${md} en la rama predeterminada.`;
+      case "fr":
+        return `Cette automatisation vient des fichiers du dépôt. Pour modifier son nom, ses horaires ou sa consigne, modifiez ${json} et ${md} sur la branche par défaut.`;
+      case "ja":
+        return `この自動化はリポジトリのファイルから来ています。名前、時刻、プロンプトを変更するには、デフォルトブランチの ${json} と ${md} を変更してください。`;
+      case "ko":
+        return `이 자동화는 저장소의 파일에서 와요. 이름, 시간, 프롬프트를 바꾸려면 기본 브랜치에서 ${json} 및 ${md}을(를) 바꾸세요.`;
+      case "pt-BR":
+        return `Esta automação vem dos arquivos do repositório. Para alterar o nome, os horários ou o prompt, altere ${json} e ${md} no branch padrão.`;
+      case "zh-Hans":
+        return `此自动化来自仓库的文件。要更改其名称、时间或提示词，请在默认分支上修改 ${json} 和 ${md}。`;
+      case "zh-Hant":
+        return `此自動化來自儲存庫的檔案。若要變更它的名稱、時間或提示詞，請在預設分支上修改 ${json} 和 ${md}。`;
+      case "en-XA":
+        return `[Ţĥîš áûţöɱáţîöñ çöɱéš ƒŕöɱ ţĥé ŕéþöšîţöŕý'š ƒîļéš. Ţö çĥáñĝé îţš ñáɱé, ţîɱéš öŕ þŕöɱþţ, çĥáñĝé ${json} áñð ${md} öñ ţĥé ðéƒáûļţ ƀŕáñçĥ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This automation comes from the repository's files. To change its name, times or prompt, change ‬${json}‮ and ‬${md}‮ on the default branch.‬`;
+    }
+    return `This automation comes from the repository's files. To change its name, times or prompt, change ${json} and ${md} on the default branch.`;
+  }
+  function projectFilesSource(input) {
+    const commit = input.commit;
+    const file = input.file;
+    switch (currentLanguage()) {
+      case "ar":
+        return `من ${file} عند الإيداع ${commit}`;
+      case "de":
+        return `Aus ${file} bei ${commit}`;
+      case "es":
+        return `De ${file} en ${commit}`;
+      case "fr":
+        return `Depuis ${file} au commit ${commit}`;
+      case "ja":
+        return `${file}（コミット ${commit}）から`;
+      case "ko":
+        return `${file}, 커밋 ${commit}에서`;
+      case "pt-BR":
+        return `De ${file} no commit ${commit}`;
+      case "zh-Hans":
+        return `来自 ${file}，提交 ${commit}`;
+      case "zh-Hant":
+        return `來自 ${file}，提交 ${commit}`;
+      case "en-XA":
+        return `[Ƒŕöɱ ${file} áţ ${commit} ~~~]`;
+      case "ar-XB":
+        return `‮From ‬${file}‮ at ‬${commit}`;
+    }
+    return `From ${file} at ${commit}`;
   }
   function settingsAccountsCount(input) {
     const count = formatNumber(input.count);
@@ -8666,6 +8928,33 @@ ${events}` : prompt;
         return `‮Project‬`;
     }
     return `Project`;
+  }
+  function settingsAutomationPrompt() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ما تقوله لنائب القبطان`;
+      case "de":
+        return `Sag deinem ersten Offizier`;
+      case "es":
+        return `Dile a tu primer oficial`;
+      case "fr":
+        return `Dites à votre second`;
+      case "ja":
+        return `一等航海士に伝えること`;
+      case "ko":
+        return `일등항해사에게 전할 말`;
+      case "pt-BR":
+        return `Diga ao seu imediato`;
+      case "zh-Hans":
+        return `告诉你的大副`;
+      case "zh-Hant":
+        return `告訴你的大副`;
+      case "en-XA":
+        return `[Ţéļļ ýöûŕ ƒîŕšţ ɱáţé ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Tell your first mate‬`;
+    }
+    return `Tell your first mate`;
   }
   function settingsAutomationPromptAsSent() {
     switch (currentLanguage()) {
@@ -20729,6 +21018,8 @@ ${events}` : prompt;
     return rule.state === "enabled" && rule.nextFire !== null;
   }
   function ruleAction(rule) {
+    if (rule.pending)
+      return { id: "apply", label: projectFilesApply(), commit: rule.pending.commit };
     if (rule.state === "enabled") return { id: "pause", label: settingsAutomationPause() };
     if (rule.state === "paused") return { id: "resume", label: settingsAutomationResume() };
     if (rule.state === "draft" && !rule.stopped)
@@ -20778,6 +21069,32 @@ ${events}` : prompt;
       ...event.filters ? { filters: event.filters } : {}
     };
   }
+  function fileNotes(rule) {
+    const { source, pending } = rule;
+    if (!source) return [];
+    const commit = (sha) => sha.slice(0, 7);
+    return [
+      projectFilesSource({
+        file: `${source.repository}/${source.md}`,
+        commit: commit(source.commit)
+      }),
+      projectFilesSetup({ json: source.json, md: source.md }),
+      ...pending ? [
+        "removed" in pending ? projectFilesPendingRemoved({ commit: commit(pending.commit) }) : projectFilesPending({ commit: commit(pending.commit) })
+      ] : []
+    ];
+  }
+  function pendingFacts(rule) {
+    const pending = rule.pending;
+    if (!pending || "removed" in pending) return [];
+    return [
+      {
+        term: projectFilesAfter(),
+        value: `${pending.name || automationRuleTitle(pending)} · ${automationWhenWords(pending.spec)}`
+      },
+      { term: settingsAutomationPrompt(), value: pending.prompt, prompt: true }
+    ];
+  }
   function automationRulePage(input) {
     const { rule, home, now } = input;
     const dates = input.dates ?? [];
@@ -20801,7 +21118,8 @@ ${events}` : prompt;
         ...rule.failing ? automationLooksFailingWords(rule.failing) : [],
         ...rule.stopped ? [PHONE_SETTINGS_WORDS.stoppedThere(rule.stopped, home)] : [],
         ...rule.state === "draft" && !rule.stopped ? [AUTOMATION_SHEET_WORDS.draftNote] : [],
-        ...rule.captainRequested ? [] : [PHONE_SETTINGS_WORDS.byFirstMate]
+        ...rule.captainRequested ? [] : [PHONE_SETTINGS_WORDS.byFirstMate],
+        ...fileNotes(rule)
       ],
       facts: [
         { term: settingsAutomationWhen(), value: ruleWhen(rule) },
@@ -20818,7 +21136,8 @@ ${events}` : prompt;
         ...runsNext(rule) ? [{ term: PHONE_SETTINGS_WORDS.nextRun, value: automationNextWords(rule) }] : [],
         ...rule.lastFired !== null ? [{ term: PHONE_SETTINGS_WORDS.lastRan, value: automationDateWords(rule.lastFired) }] : [],
         // The prompt names its scheduled time from the next dates, so it waits for them.
-        ...input.dates === null ? [] : [{ term: settingsAutomationFirstMateGets(), value: prompt, prompt: true }]
+        ...input.dates === null ? [] : [{ term: settingsAutomationFirstMateGets(), value: prompt, prompt: true }],
+        ...pendingFacts(rule)
       ],
       ...action ? { action } : {},
       ...action?.id === "review" ? {
@@ -20853,7 +21172,7 @@ ${events}` : prompt;
             id: run.id,
             tone: DELIVERY_TONES[run.delivery],
             state: runStateWords(run),
-            line: `${runWords(run)} · ${settingsAutomationVersion({ version: String(run.revision) })}`,
+            line: `${runWords(run)} · ${settingsAutomationVersion({ version: String(run.revision) })}${rule.source && run.sourceCommit ? ` · ${projectFilesSource({ file: rule.source.md, commit: run.sourceCommit.slice(0, 7) })}` : ""}`,
             ...note ? { note } : {},
             led: [
               ...run.tasks.map((task) => `${task.key} ${task.title}`),

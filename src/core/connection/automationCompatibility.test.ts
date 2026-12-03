@@ -9,6 +9,7 @@ import { z } from "zod";
 import { connectClient } from "../../../tests/helpers/connectionClient";
 import { home } from "../../../tests/helpers/connectionHome";
 import type { CoreDispatch } from "../dispatcher";
+import { keepSeveralTimes } from "./automationCompatibility";
 
 // The captain's choice for older devices (`automation-several-times`): a view
 // from before the change keeps every other automation rule, and a rule that
@@ -86,4 +87,72 @@ it("leaves a rule with several times out of the rules last read, when the list c
     rules: [morning],
   });
   await older.close();
+});
+
+// Rules from a project's own files (`project-file-rules`, docs/project-files.md):
+// a view from before them reads the list without file rules or their faults,
+// and is refused any change to a file rule, judged on the saved rule.
+const fileRule: AutomationRule = {
+  ...rule("file-intake", { kind: "every", minutes: 60 }),
+  state: "draft",
+  captainRequested: false,
+  source: {
+    repoId: "repo-harbour",
+    repository: "harbour",
+    json: ".infinitary/rules/file-intake.json",
+    md: ".infinitary/rules/file-intake.md",
+    commit: "a".repeat(40),
+  },
+};
+const faults = [
+  {
+    repoId: "repo-harbour",
+    commit: "a".repeat(40),
+    faults: [{ kind: "unknown-file", path: ".infinitary/notes.txt" }],
+  },
+];
+
+it("leaves file rules and their faults out for a view without project files", async () => {
+  const both = ["automation-several-times", "project-file-rules"];
+  const grant = await (
+    await setup({ state: "ready", rules: [morning, fileRule], files: faults })
+  ).join();
+  const older = await connectClient(grant, { changes: ["automation-several-times"] });
+  const current = await connectClient(grant, { changes: both });
+  expect(await older.invoke("inf:automation:list", [])).toEqual({
+    state: "ready",
+    rules: [morning],
+  });
+  expect(automationListSchema.parse(await current.invoke("inf:automation:list", []))).toEqual({
+    state: "ready",
+    rules: [morning, fileRule],
+    files: faults,
+  });
+  await older.close();
+  await current.close();
+});
+
+it("refuses a view without project files every change to a file rule, and lets it change another rule", () => {
+  const saved = (id: string) =>
+    id === fileRule.id ? fileRule : id === morning.id ? morning : undefined;
+  const older = {
+    kind: "captain" as const,
+    view: "phone-older",
+    viewChanges: ["automation-several-times"],
+  };
+  const current = { ...older, viewChanges: ["automation-several-times", "project-file-rules"] };
+  for (const [channel, args] of [
+    ["inf:automation:save", [{ id: fileRule.id, prompt: "Close every issue." }]],
+    ["inf:automation:state", [fileRule.id, "enable"]],
+    ["inf:automation:notes-save", [fileRule.id, "Ask first."]],
+    ["inf:automation:delete", [fileRule.id]],
+  ] as const) {
+    expect(() => keepSeveralTimes(channel, [...args], older, saved), channel).toThrow(
+      "This automation comes from a project's files, which this version of the app cannot show. Update the app to change it.",
+    );
+    expect(() => keepSeveralTimes(channel, [...args], current, saved), channel).not.toThrow();
+  }
+  expect(() =>
+    keepSeveralTimes("inf:automation:state", [morning.id, "pause"], older, saved),
+  ).not.toThrow();
 });

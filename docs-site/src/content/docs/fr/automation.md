@@ -1,5 +1,5 @@
 ---
-source: 5bb58bc3c84dc227
+source: 3d160e079879448b
 title: Automatisation
 description: Donnez à votre second une consigne qui s’exécute selon un horaire ou quand quelque chose se produit, et mettez en pause, modifiez ou relisez chacune dans les Réglages.
 ---
@@ -82,6 +82,19 @@ Une automatisation récurrente que votre second crée de lui-même attend comme 
   Vous pouvez aussi chercher **Mettre en pause toutes les automatisations** dans la recherche de commandes.
 - **Supprimer**, puis **Supprimer définitivement**, la retire avec son historique.
   Les tâches et les cartes auxquelles elle a mené restent.
+
+## Automatisations issues des fichiers d'un projet {#automations-from-a-projects-files}
+
+Un projet peut garder des automatisations à côté de son code, dans un dossier `.infinitary` à la racine de son dépôt.
+Chaque automatisation tient en deux fichiers dans `.infinitary/rules` : un fichier `.json` avec son nom et le moment où elle s'exécute, et un fichier `.md` avec son message.
+Infinitary les lit sur la branche par défaut du projet et les affiche dans **Réglages → Automatisation**, avec le fichier et la version dont elles viennent.
+
+- Une nouvelle automatisation issue des fichiers d'un projet commence comme brouillon et ne s'exécute qu'une fois que vous l'activez.
+- Pour changer son nom, ses horaires ou son message, modifiez ses fichiers sur la branche par défaut.
+  **Configuration** les affiche sans les modifier.
+- Une modification que vous avez fusionnée vous-même s'applique tout de suite.
+  Toute autre modification attend : l'automatisation affiche **Avant**, **Après** et **Appliquer**, et continue d'exécuter ce que vous avez approuvé jusqu'à ce que vous choisissiez **Appliquer**.
+- Un fichier qu'Infinitary ne peut pas utiliser est nommé sur la page du projet dans **Réglages → Projets**, et l'automatisation qu'il déclare garde sa dernière version appliquée.
 
 ## Quand Infinitary est fermé {#when-infinitary-is-closed}
 

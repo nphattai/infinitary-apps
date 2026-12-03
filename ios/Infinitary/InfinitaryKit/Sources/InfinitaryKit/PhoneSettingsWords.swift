@@ -107,6 +107,8 @@ public struct PhoneIntelligencePage: Decodable, Sendable, Equatable {
 public struct PhoneRuleAction: Decodable, Sendable, Equatable {
     public let id: String
     public let label: String
+    /// Apply's commit: the project file change the page showed, which the computer refuses once it moved.
+    public let commit: String?
 }
 
 /// Settings → Automation as the script answers it.

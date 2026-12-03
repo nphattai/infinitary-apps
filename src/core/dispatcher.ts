@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { ACTION_NAMES, ACTIONS, type ActionActor, type ActionName } from "@shared/actions";
 import { APP_FOLLOW_ONLY } from "@shared/appFollow";
-import { AUTOMATION_UNREADABLE, type AutomationRule } from "@shared/automation";
 import { isCustomApiProvider } from "@shared/customApi";
 import { HERE } from "@shared/deviceNames";
 import { computerPresenceOf, deviceRunsWork } from "@shared/devices";
@@ -30,7 +29,6 @@ import { opensPullRequest, repoRemovalRefusal } from "@shared/repos";
 import { resolveWorkComputer } from "@shared/workComputer";
 import { WORK_SETUP_ONLY } from "@shared/workSetup";
 import { asAView, askedFromAView } from "./askedFromAView";
-import { automationNotesOf, automationRuleOf, automationRulesOf } from "./automationViews";
 import { batchesView } from "./batches/view";
 import { batchTaskSources } from "./batches/viewSources";
 import { type BrowserViewer, BrowserViews } from "./browser/browserViews";
@@ -43,7 +41,7 @@ import { RemoteLoginRefusedError } from "./devices/remoteLogin";
 import { accountHandlers } from "./dispatcher/accountHandlers";
 import { createActionTrail } from "./dispatcher/actionTrail";
 import { appearanceHandlers } from "./dispatcher/appearanceHandlers";
-import { automationHistoryOf } from "./dispatcher/automationHistory";
+import { automationHandlers } from "./dispatcher/automationHandlers";
 import { cardMediaHandlers } from "./dispatcher/cardMedia";
 import { type CoreHandlers, createCatalogDispatch } from "./dispatcher/catalogDispatch";
 import { crewGroupingHandlers } from "./dispatcher/crewGroupingHandlers";
@@ -243,8 +241,6 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     services.broadcastEvent,
   );
 
-  /** The automation rules as last read: what an unreadable list answers with (docs/automation.md). */
-  let lastRules: AutomationRule[] = [];
   /**
    * What the Scheduler says of a change to a rule this dispatcher runs: the
    * words of its trail, in place of a feed line of the Scheduler's own
@@ -1444,72 +1440,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
 
     "inf:observe:live": (sessionId) => services.observe.live(sessionId),
 
-    "inf:automation:list": () => {
-      try {
-        lastRules = automationRulesOf(services);
-        return { state: "ready" as const, rules: lastRules };
-      } catch {
-        // Unreadable is never empty: the rules last read stay, marked so.
-        return { state: "unavailable" as const, reason: AUTOMATION_UNREADABLE, rules: lastRules };
-      }
-    },
-    "inf:automation:history": (id) => automationHistoryOf(services, id),
-    "inf:automation:preview": (spec) => ({ dates: services.scheduler.preview(spec) }),
-    // A new rule is a draft until the review's Turn on (`enable`).
-    // A linked rule taking its place in an event again answers once its
-    // first look did, as it stands then (docs/automation.md, "A rule that
-    // ends a hold"); every other save answers at once.
-    "inf:automation:save": async (rule) => {
-      const record = rule.id
-        ? services.scheduler.update(
-            rule.id,
-            {
-              name: rule.name,
-              spec: rule.spec,
-              prompt: rule.prompt,
-              projectId: rule.projectId ?? null,
-              ...(rule.reconnect === true ? { reconnect: true } : {}),
-              ...(rule.standingStarts ? { standingStarts: rule.standingStarts } : {}),
-            },
-            { enable: rule.enable === true, say },
-          )
-        : services.scheduler.create(rule.spec, rule.prompt, true, rule.name, rule.projectId, {
-            draft: rule.enable !== true,
-            ...(rule.standingStarts ? { standingStarts: rule.standingStarts } : {}),
-            say,
-          });
-      return automationRuleOf(services, await services.scheduler.armed(record));
-    },
-    "inf:automation:state": async (id, change) =>
-      automationRuleOf(
-        services,
-        change === "pause"
-          ? services.scheduler.pause(id, { say })
-          : await services.scheduler.armed(services.scheduler.resume(id, { say })),
-      ),
-    "inf:automation:notes": (id, versions) =>
-      (versions === "all"
-        ? services.scheduler.notesHistory(id)
-        : [services.scheduler.notes(id)].filter((notes) => notes !== undefined)
-      ).map((notes) => automationNotesOf(services, notes)),
-    // The captain's own edit or clear; a notes save makes no new revision.
-    "inf:automation:notes-save": (id, text) => {
-      const saved = services.scheduler.saveNotes(id, text, { by: "captain" }, { say });
-      return saved ? automationNotesOf(services, saved) : null;
-    },
-    "inf:automation:pause-all": () => ({ paused: services.scheduler.pauseAll({ say }) }),
-    "inf:automation:delete": (id) => {
-      services.scheduler.cancel(id, { say });
-      return { id };
-    },
-    "inf:automation:kept": () => services.keptRunning.list(),
-    "inf:automation:kept-check": (id) => services.keptRunning.check(id),
-    "inf:automation:kept-remove": (id) => services.keptRunning.remove(id, { say }),
-    // Its own feed line: after Forget it is the one place still naming a job that may run.
-    "inf:automation:kept-forget": (id) =>
-      services.keptRunning.forget(id, {
-        say: (text) => services.broadcastEvent({ type: "personalized", actor: "captain", text }),
-      }),
+    ...automationHandlers(services, say),
     "inf:usage:summary": (query) => services.usage.summary(query),
     "inf:usage:tasks": (query) => services.usage.tasks(query),
     "inf:usage:task-costs": (query) => services.usage.taskCosts(query),

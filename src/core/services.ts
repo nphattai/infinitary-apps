@@ -1045,6 +1045,14 @@ export async function createServices(
       projectContributions: () => projectContributions,
       secrets: () => secrets,
       secretBrings: () => secretBrings,
+      fileRuleNames: (repoId) =>
+        new Map(
+          scheduler
+            .fileRules(repoId)
+            .flatMap((rule) =>
+              rule.source ? [[rule.source.key, rule.name ?? rule.source.key] as const] : [],
+            ),
+        ),
     },
   });
   runsOnOf = (record) => supervisor.placement.runsOnFact(record);
@@ -1135,6 +1143,7 @@ export async function createServices(
     // The scheduler starts below; a move card is only asked for later.
     automationsAbout: (projectId) =>
       scheduler.rules().filter((rule) => rule.projectId === projectId).length,
+    fileRulesOf: (repoId) => scheduler.fileRules(repoId).length,
   });
   supervisor.hostOps.setProjectChange({
     apply: (arg) => {
@@ -1234,7 +1243,7 @@ export async function createServices(
   // Persistent cron prompts (R3) wake the first mate through the inbox, late-bound as it is built
   // below; the scheduler follows each delivery's row, and runbooks bring the heartbeat's rule.
   let notifyFirstmate: (wake: TypedWake, origin: "scheduled") => number | null = () => null;
-  const { scheduleStore, eventScreenOffer, scheduler } = startHomeAutomation({
+  const { scheduleStore, eventScreenOffer, scheduler, projectFiles } = startHomeAutomation({
     db,
     decisions,
     supervisor,
@@ -1246,6 +1255,9 @@ export async function createServices(
     integrations,
     integrationInbox,
     runbooks,
+    repos,
+    defaultBranchHead: async (repoDir, fetch) =>
+      (await workspace.dispatchBase(repoDir, "origin", { fetch })).sha,
   });
   const homeComputerName = await ownComputerName({ packaged: host.app.packaged, env: process.env });
   const decisionUses = { db, tasks, models: decisions, settings, ticker };
@@ -1351,7 +1363,10 @@ export async function createServices(
     notify: (wake) => notifyFirstmate(wake, "scheduled"),
   });
   holdSeat = (accountId) => firstmate.holdSeatFor(accountId);
-  if (!options.paused) scheduler.start(ticker);
+  if (!options.paused) {
+    scheduler.start(ticker);
+    projectFiles.start(ticker);
+  }
   const savedOutsideData = startHomeSavedOutsideData({
     paths,
     outsideReads,
@@ -1599,6 +1614,7 @@ export async function createServices(
     codexSignedIn: (accountId) => vault.codexSignedIn(accountId),
     flagship,
     scheduler,
+    projectFiles,
     ticker,
     step,
     jobs,

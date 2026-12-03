@@ -814,3 +814,12 @@ A chain the readings before the ticks would read as no careful part is left as i
 To undo before any later writes, restore each from that table, drop the table and remove the migration's history row; a retired card stays resolved.
 An older build refuses the upgraded profile until that database migration is undone ("Before services start").
 `planChainTicks.test.ts` covers each kind of saved chain and the backfill rows, and `planCareful.test.ts` files a converted card's part at the Careful level through `start_plan`.
+
+## Rules from a repository's own files
+
+A migration (`projectFileMigration.ts`) adds nullable `schedules.source_repo`, `source_key` and `source_commit`, with a unique index on the first two where a rule has them, and nullable `schedule_runs.source_commit` (`docs/project-files.md`).
+Every rule saved before it keeps null and stays a rule of the app, and every run keeps null and shows no source line.
+`Scheduler` is the only writer, as for every other column of the rules.
+An older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
+A view from before the change never sees a file rule, and its save of one is refused (`automationCompatibility.ts`).
+To undo before any later writes, delete the rules whose `source_repo` is set with their runs, drop the index and the columns, and remove the migration's history row.

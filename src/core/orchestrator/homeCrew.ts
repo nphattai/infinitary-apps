@@ -209,6 +209,7 @@ export function startHomeCrew({
     projectContributions: () => ProjectContributions;
     secrets: () => SecretsSettings;
     secretBrings: () => SecretBrings;
+    fileRuleNames: (repoId: string) => ReadonlyMap<string, string>;
   };
 }): CrewSupervisor {
   // An unsafe data reader's public web pages (docs/agents-reach.md, "Web
@@ -223,6 +224,7 @@ export function startHomeCrew({
   });
   const supervisor: CrewSupervisor = new CrewSupervisor({
     captainPlaces,
+    fileRuleNames: (repoId) => later.fileRuleNames(repoId),
     commitName: resolveCommitName,
     readerCheck: cardReader(decisions),
     reviewerChooser: reviewerChooser(decisions, knowledge.directions),

@@ -86,6 +86,15 @@ export const activityChannels = {
     request: z.tuple([automationSaveSchema]),
     response: automationRuleSchema,
   },
+  // The captain's Apply of a file rule's waiting change, at the commit
+  // Settings showed (docs/project-files.md, "Apply"); null once it removed the rule.
+  "inf:automation:apply": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1), z.string().regex(/^[0-9a-f]{40}$/)]),
+    response: automationRuleSchema.nullable(),
+  },
   "inf:automation:state": {
     effect: "change",
     surface: "core",

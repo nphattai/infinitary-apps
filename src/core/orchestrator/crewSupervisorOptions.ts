@@ -228,6 +228,12 @@ export type AccountAttachment = {
 
 export type CrewSupervisorOptions = {
   /**
+   * The names of the rules a repository's own files declare, by key, for
+   * a merge card's line on what merging changes (docs/project-files.md,
+   * "On a merge card"). Absent, the line names each rule by its key.
+   */
+  fileRuleNames?: (repoId: string) => ReadonlyMap<string, string>;
+  /**
    * The cancellable timer the home's limit on crewmate requests runs on
    * (`RequestLimit`), for deterministic checks. Absent, `setTimeout`.
    */

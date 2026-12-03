@@ -20,6 +20,7 @@ export function startHomeProjects({
   broadcastEvent,
   notify,
   automationsAbout,
+  fileRulesOf,
 }: {
   repos: RepoRegistry;
   tasks: TaskService;
@@ -31,6 +32,8 @@ export function startHomeProjects({
   notify: (notice: Parameters<FirstmateAgent["notifyOp"]>[0]) => void;
   /** How many automations are about a project, for a move card (INF-5005). */
   automationsAbout: (projectId: string) => number;
+  /** How many rules a repository's own files declare, which move with it. */
+  fileRulesOf: (repoId: string) => number;
 }) {
   const projectContributions = new ProjectContributions({
     repos,
@@ -78,6 +81,7 @@ export function startHomeProjects({
       moveImpact(move, {
         tasksJoining: (joining) => tasks.tasksJoining(joining),
         automationsAbout,
+        fileRulesOf,
       }),
     raiseCard: (card) => supervisor.cards.hostCards.raiseHostCard(card),
     tell: (facts) => notify({ facts }),

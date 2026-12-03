@@ -74,6 +74,7 @@ import type { WorkDevices } from "./placed/workDevices";
 import type { MediatedFetch } from "./plugins/mediatedFetch";
 import type { ShellPreferencesService } from "./preferences/shellPreferences";
 import type { AppDataWatch } from "./privacy/appDataWatch";
+import type { ProjectFileRules } from "./projectFiles/projectFileRules";
 import type { QuotaService } from "./quota/quotaService";
 import type { ModelSlots } from "./routing/modelSlots";
 import type { Runbooks } from "./runbooks/runbooks";
@@ -130,6 +131,8 @@ export type CoreServices = {
   vault: AccountVault;
   flagship: Flagship;
   scheduler: Scheduler;
+  /** Rules from each repository's own files (docs/project-files.md). */
+  projectFiles: ProjectFileRules;
   /** The host's one clock and interval (P5); stopped at dispose. */
   ticker: Ticker;
   jobs: JobManager;

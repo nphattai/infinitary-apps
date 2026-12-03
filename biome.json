@@ -397,6 +397,7 @@
         "!src/core/orchestrator/inPlaceWork.folders.test.ts",
         "!src/core/orchestrator/intake.git.test.ts",
         "!src/core/orchestrator/repositoryMoves.git.test.ts",
+        "!src/core/projectFiles/projectFileRules.git.test.ts",
         "!src/core/orchestrator/reviews.tier.test.ts",
         "!src/core/orchestrator/settleOwners.autonomy.test.ts",
         "!src/core/orchestrator/settleOwners.keptMerge.test.ts",

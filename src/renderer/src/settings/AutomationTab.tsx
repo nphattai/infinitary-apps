@@ -341,7 +341,7 @@ function Sheet({
               {one === "setup" ? (
                 setup
               ) : one === "history" ? (
-                <AutomationHistory id={rule.id} />
+                <AutomationHistory id={rule.id} file={rule.source?.md} />
               ) : (
                 <AutomationNotes rule={rule} />
               )}
