@@ -157,7 +157,8 @@ The captain’s yes authorizes a read-only look on the reporting computer and af
 The warning itself neither stops a program nor deletes a file.
 Starting and placing work and the heavy-run line do not depend on disk readings.
 
-On a Mac or Linux, the computer checks open writers every 15 seconds while free space falls below the 10 GiB floor, even when a helper loses its link to the home.
+On a Mac, the computer checks open writers every 15 seconds while free space falls below the 10 GiB floor, even when a helper loses its link to the home.
+A Linux computer pauses nothing: a program there can refuse to list its open files, which leaves the scan for other writers of the file incomplete.
 It pauses one attributable writer with `SIGSTOP` only when the same open file grows in length at every reading over at least two minutes.
 The file’s allocated growth over that window must also be fast enough to use the space left within 30 minutes.
 An ambiguous inode, incomplete writer scan, steady tight disk, brief burst, unowned writer, app process or model client does not qualify.
@@ -172,7 +173,8 @@ After an explicit continuation, another pause needs a fresh two-minute window.
 An ordinary end request alone does not let a stopped process exit.
 Closing the task checks the birth again, asks the writer to end, then continues it so it can exit.
 The computer drops the pause record after the writer is gone and keeps the notice until the home acknowledges it.
-The home acknowledges only notices it has recorded for the owning task. A notice whose task is not yet known stays pending without delaying other notices in the same sample.
+The home acknowledges only notices it has recorded for the owning task.
+A notice whose task is not yet known stays pending without delaying other notices in the same sample.
 
 ### A look for disk space
 

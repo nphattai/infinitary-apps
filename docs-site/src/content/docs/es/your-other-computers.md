@@ -107,7 +107,7 @@ Si el ordenador no puede guardar su propia copia, actualizar el paquete de Ubunt
 Actividad avisa una vez si un disco se va a llenar en dos horas o tiene menos de 20 GiB libres, incluso cuando la tripulación no está trabajando.
 Tu primer oficial avisa al tripulante cuya tarea escribe el archivo o te pregunta si la tripulación no puede intervenir.
 Una advertencia no impide que se inicien tareas nuevas.
-Si quedan menos de 10 GiB libres en una Mac o computadora Linux, Infinitary puede pausar un programa de una tarea si su archivo sigue creciendo y llenaría el disco en 30 minutos.
+Si quedan menos de 10 GiB libres en una Mac, Infinitary puede pausar un programa de una tarea si su archivo sigue creciendo y llenaría el disco en 30 minutos.
 Actividad y el registro de la tarea indican qué programa se pausó. Las demás tareas siguen funcionando, y si el poco espacio libre se mantiene estable, nada se pausa.
 El tripulante puede terminar o reanudar el programa. Infinitary nunca lo reanuda automáticamente.
 

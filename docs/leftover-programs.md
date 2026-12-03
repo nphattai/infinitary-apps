@@ -5,7 +5,7 @@ The system or one of its services adopts such a program, so ending the crewmate'
 When a task closes, the app handles disk-paused writers, runs the stops its crewmate registered, then ends the programs that still hold the task's working copy or temporary folder and writes one line on the task's timeline (the captain's approved plan on INF-3447, direction A).
 
 
-On Mac and Linux, close checks the birth of each recorded disk-paused writer, sends an end request, then checks its birth again and continues it so it can exit.
+On a Mac, close checks the birth of each recorded disk-paused writer, sends an end request, then checks its birth again and continues it so it can exit.
 A writer that cannot be verified or survives is reported with the other leftovers.
 The active pause record is removed only after the process is gone; any unsent notice stays queued.
 

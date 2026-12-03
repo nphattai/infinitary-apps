@@ -1,6 +1,12 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import type { CpuInfo } from "node:os";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { ResourceMemory } from "@shared/resources";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as platform from "../platform";
+import { DISK_BRAKE_SCAN_MS } from "./diskBrakeWindow";
+import { DiskPauses } from "./diskPauses";
 import { type CpuWindow, ResourceSampler } from "./resourceSampler";
 
 /**
@@ -169,5 +175,53 @@ describe("accepted CPU refresh windows", () => {
     expect(refreshed).toMatchObject({ status: "sampled" });
     if (refreshed.status === "sampled") expect(refreshed.sampleMs).toBeGreaterThanOrEqual(250);
     expect(pauses).toEqual([69, 1]);
+  });
+});
+
+/**
+ * The captain's choice on this change: the disk pause ships on a Mac, and stays
+ * off on Linux until Linux has its own task.
+ */
+describe("which computers check writers at the disk floor", () => {
+  const root = { path: "/work", location: { kind: "work-area" as const } };
+  let dataDir: string | undefined;
+  let sampler: ResourceSampler | undefined;
+
+  afterEach(() => {
+    sampler?.dispose();
+    sampler = undefined;
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    if (dataDir) rmSync(dataDir, { recursive: true, force: true });
+    dataDir = undefined;
+  });
+
+  /** The volume reads the brake makes by its own clock, with no reading asked of the sampler. */
+  async function readsAfterOneScan(on: NodeJS.Platform): Promise<string[]> {
+    vi.spyOn(platform, "hostPlatform").mockReturnValue(on);
+    vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout"] });
+    dataDir = mkdtempSync(join(tmpdir(), "inf-sampler-brake-"));
+    const read: string[] = [];
+    sampler = new ResourceSampler({
+      disk: {
+        roots: [root],
+        tasks: () => [],
+        pauses: new DiskPauses(dataDir),
+        discovery: async (path) => {
+          read.push(path);
+          return null;
+        },
+      },
+    });
+    await vi.advanceTimersByTimeAsync(DISK_BRAKE_SCAN_MS);
+    return read;
+  }
+
+  it("a Mac reads its volumes once a scan is due", async () => {
+    expect(await readsAfterOneScan("darwin")).toEqual(["/work"]);
+  });
+
+  it("a Linux computer never starts a scan", async () => {
+    expect(await readsAfterOneScan("linux")).toEqual([]);
   });
 });

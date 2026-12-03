@@ -70,7 +70,9 @@ export class ResourceSampler {
   constructor(private readonly options: ResourceSamplerOptions = {}) {
     const disk = options.disk;
     this.disk = disk ? new DiskWatch(disk) : undefined;
-    if (disk?.pauses && (hostPlatform() === "darwin" || hostPlatform() === "linux")) {
+    // Mac only. A pause needs every open writer of the file, and on Linux a program
+    // that refuses to list its open files leaves that inventory incomplete.
+    if (disk?.pauses && hostPlatform() === "darwin") {
       this.brake = new DiskBrake({ pauses: disk.pauses, tasks: () => this.diskTasks() });
       const reader = new DiskVolumeReader(disk.discovery);
       const attribution = new ProcessAttribution();
