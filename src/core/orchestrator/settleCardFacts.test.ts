@@ -704,7 +704,12 @@ describe("a merge card's project files line", () => {
       {
         tasks,
         repos: { get: () => undefined },
-        fileRuleNames: () => new Map([["outside-intake", "Outside intake"]]),
+        fileRules: () => [
+          {
+            name: "Outside intake",
+            source: { repoId: "repo-harbour", key: "outside-intake", commit: HEAD },
+          },
+        ],
       } as unknown as CrewSupervisorOptions,
       { now: () => now, taskDelivery: () => "queue-pr", reviewOpen: () => false },
     );

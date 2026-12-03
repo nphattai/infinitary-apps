@@ -143,7 +143,6 @@ import { createInstalledUpdateChecker } from "./update/updateChecker";
 import { sayingLetGo } from "./update/updateWork";
 import { usageReportRoutes } from "./usageReport/usageConnection";
 import { adoptBundledGit } from "./workspace/bundledGit";
-import { ProjectContributions } from "./workspace/projectContributions";
 import { RepoRegistry } from "./workspace/repoRegistry";
 import { readProjectSshHosts, readSshHostNames, sshHostName } from "./workspace/sshHostName";
 import { WorkspaceService } from "./workspace/workspaceService";
@@ -1045,14 +1044,7 @@ export async function createServices(
       projectContributions: () => projectContributions,
       secrets: () => secrets,
       secretBrings: () => secretBrings,
-      fileRuleNames: (repoId) =>
-        new Map(
-          scheduler
-            .fileRules(repoId)
-            .flatMap((rule) =>
-              rule.source ? [[rule.source.key, rule.name ?? rule.source.key] as const] : [],
-            ),
-        ),
+      fileRules: (repoId) => scheduler.fileRules(repoId),
     },
   });
   runsOnOf = (record) => supervisor.placement.runsOnFact(record);
@@ -1144,17 +1136,6 @@ export async function createServices(
     automationsAbout: (projectId) =>
       scheduler.rules().filter((rule) => rule.projectId === projectId).length,
     fileRulesOf: (repoId) => scheduler.fileRules(repoId).length,
-  });
-  supervisor.hostOps.setProjectChange({
-    apply: (arg) => {
-      if (ProjectContributions.ownsOffer(arg)) void projectContributions.answer(arg);
-      else void projectChanges.apply(arg);
-    },
-    decline: (arg) => {
-      if (ProjectContributions.ownsOffer(arg)) projectContributions.decline(arg);
-      else projectChanges.decline(arg);
-    },
-    inspect: (repoId) => projectChanges.inspect(repoId),
   });
   // A sign-in where projects live, as the captain meets it (PR 1.2), and
   // the first read of every sign-in, below the UI.

@@ -59,6 +59,7 @@ import type { RepoRegistry } from "../workspace/repoRegistry";
 import type { WorkspaceService } from "../workspace/workspaceService";
 import type { ChangeDelivery } from "./changeDelivery";
 import { CrewSupervisor } from "./crewSupervisor";
+import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import type { GithubGatewayService } from "./githubGateway";
 import { runBatchFacts } from "./ownBatches";
 import { ReaderWebService } from "./readerWeb";
@@ -209,7 +210,7 @@ export function startHomeCrew({
     projectContributions: () => ProjectContributions;
     secrets: () => SecretsSettings;
     secretBrings: () => SecretBrings;
-    fileRuleNames: (repoId: string) => ReadonlyMap<string, string>;
+    fileRules: NonNullable<CrewSupervisorOptions["fileRules"]>;
   };
 }): CrewSupervisor {
   // An unsafe data reader's public web pages (docs/agents-reach.md, "Web
@@ -224,7 +225,7 @@ export function startHomeCrew({
   });
   const supervisor: CrewSupervisor = new CrewSupervisor({
     captainPlaces,
-    fileRuleNames: (repoId) => later.fileRuleNames(repoId),
+    fileRules: (repoId) => later.fileRules(repoId),
     commitName: resolveCommitName,
     readerCheck: cardReader(decisions),
     reviewerChooser: reviewerChooser(decisions, knowledge.directions),

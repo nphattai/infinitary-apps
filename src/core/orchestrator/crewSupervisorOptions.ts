@@ -47,6 +47,7 @@ import type { SessionBinding, SessionFactories, SessionSpec, TaskShell } from ".
 import type { DeclaredCardInput, SecretUsesElsewhere } from "../session/tools";
 import type { CardStore } from "../storage/cardStore";
 import type { InboxStore } from "../storage/inboxStore";
+import type { ScheduleRecord } from "../storage/scheduleStore";
 import type { TaskService } from "../tasks/taskService";
 import type { WebReadInput } from "../web/publicPage";
 import type { CommitName } from "../workspace/commitName";
@@ -228,11 +229,11 @@ export type AccountAttachment = {
 
 export type CrewSupervisorOptions = {
   /**
-   * The names of the rules a repository's own files declare, by key, for
-   * a merge card's line on what merging changes (docs/project-files.md,
-   * "On a merge card"). Absent, the line names each rule by its key.
+   * The rules a repository's own files declare, for a merge card's line on
+   * what merging changes (docs/project-files.md, "On a merge card"), which
+   * names each by its name. Absent, the line names each rule by its key.
    */
-  fileRuleNames?: (repoId: string) => ReadonlyMap<string, string>;
+  fileRules?: (repoId: string) => readonly Pick<ScheduleRecord, "name" | "source">[];
   /**
    * The cancellable timer the home's limit on crewmate requests runs on
    * (`RequestLimit`), for deterministic checks. Absent, `setTimeout`.

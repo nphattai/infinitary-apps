@@ -637,11 +637,15 @@ export class SettleFacts {
     repoId: string | undefined,
     changes: readonly ProjectFileChange[],
   ): string {
-    const names = repoId ? this.options.fileRuleNames?.(repoId) : undefined;
+    const names = new Map(
+      (repoId ? (this.options.fileRules?.(repoId) ?? []) : []).flatMap((rule) =>
+        rule.source && rule.name ? [[rule.source.key, rule.name] as const] : [],
+      ),
+    );
     const sentences = projectFileReach(changes).map((reach) => {
       if (reach.kind === "settings") return said("projectFilesMergeSettings");
       if (reach.kind === "other") return said("projectFilesMergeOther", { path: reach.path });
-      const rule = names?.get(reach.key) ?? reach.key;
+      const rule = names.get(reach.key) ?? reach.key;
       if (reach.change === "add") return said("projectFilesMergeAdd", { rule });
       if (reach.change === "remove") return said("projectFilesMergeRemove", { rule });
       return reach.part === "prompt"

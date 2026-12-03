@@ -95,6 +95,17 @@ export function startHomeProjects({
     tell: (facts) => notify({ facts }),
     withdrawCard: (id, reason) => supervisor.cards.hostCards.withdrawHostCard(id, reason),
   });
+  supervisor.hostOps.setProjectChange({
+    apply: (arg) => {
+      if (ProjectContributions.ownsOffer(arg)) void projectContributions.answer(arg);
+      else void projectChanges.apply(arg);
+    },
+    decline: (arg) => {
+      if (ProjectContributions.ownsOffer(arg)) projectContributions.decline(arg);
+      else projectChanges.decline(arg);
+    },
+    inspect: (repoId) => projectChanges.inspect(repoId),
+  });
   tasks.onChange((change) => {
     for (const event of change.events) {
       if (event.kind !== "merged" && event.kind !== "landed") continue;
