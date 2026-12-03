@@ -2271,6 +2271,24 @@
       <string>%1$ld automatisations portant sur les projets qui quittent la liste portent ensuite sur %2$@.</string>
     </dict>
   </dict>
+  <key>projectsMoveFileRules</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld automatisation issue des fichiers des dépôts déplacés passe à %2$@ désactivée ; réactive-la là-bas.</string>
+      <key>many</key>
+      <string>%1$ld d’automatisations issues des fichiers des dépôts déplacés passent à %2$@ désactivées ; réactive chacune là-bas.</string>
+      <key>other</key>
+      <string>%1$ld automatisations issues des fichiers des dépôts déplacés passent à %2$@ désactivées ; réactive chacune là-bas.</string>
+    </dict>
+  </dict>
   <key>projectsMoveFinishedTasks</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

@@ -87,7 +87,7 @@ The first mate hears once per default-branch commit that holds faults (the `proj
 ## Projects and moves
 
 A file rule belongs to the project its repository is in.
-A repository moved to another project takes its rules along, and the move card counts them with the automations that move (`moveImpact`).
+A repository moved to another project takes its rules along, and the move card counts them in a sentence of their own that says they arrive turned off (`moveImpact`).
 They arrive turned off with no captain behind them, as a repository joining a project brings its rules, and keep their history; the captain turns each on again in its new project.
 A repository taken off the app retires its rules with their history.
 A repository joining the app brings its rules turned off, each waiting for the captain to turn it on.

@@ -22,6 +22,11 @@
   "projectsMoveColumnNow": "Projekt jetzt",
   "projectsMoveColumnRepository": "Repository",
   "projectsMoveDirections": "Vorgaben, die für ein Repository in {project} gespeichert sind, gelten danach für alle, auch für diese.",
+  "projectsMoveFileRules": {
+    "plural": "count",
+    "one": "{count} Automatisierung aus den Dateien der verschobenen Repositorys kommt ausgeschaltet zu {project}; schalte sie dort wieder ein.",
+    "other": "{count} Automatisierungen aus den Dateien der verschobenen Repositorys kommen ausgeschaltet zu {project}; schalte jede dort wieder ein."
+  },
   "projectsMoveFinishedTasks": {
     "plural": "count",
     "one": "{count} abgeschlossene Aufgabe folgt, ihr Kürzel bleibt.",

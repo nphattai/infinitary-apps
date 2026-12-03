@@ -25,6 +25,12 @@
   "projectsMoveColumnNow": "Projet actuel",
   "projectsMoveColumnRepository": "Dépôt",
   "projectsMoveDirections": "Les consignes enregistrées pour un dépôt de {project} s’appliquent ensuite à chacun d’eux, ceux-ci compris.",
+  "projectsMoveFileRules": {
+    "plural": "count",
+    "one": "{count} automatisation issue des fichiers des dépôts déplacés passe à {project} désactivée ; réactive-la là-bas.",
+    "many": "{count} d’automatisations issues des fichiers des dépôts déplacés passent à {project} désactivées ; réactive chacune là-bas.",
+    "other": "{count} automatisations issues des fichiers des dépôts déplacés passent à {project} désactivées ; réactive chacune là-bas."
+  },
   "projectsMoveFinishedTasks": {
     "plural": "count",
     "one": "{count} tâche terminée suit, clé conservée.",

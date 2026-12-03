@@ -257,7 +257,7 @@ export class ProjectChanges {
         }),
       };
     }
-    const joining = this.options.joining?.(plan) ?? { tasks: [], automations: 0 };
+    const joining = this.options.joining?.(plan) ?? { tasks: [], automations: 0, fileRules: 0 };
     const titleSaid = MOVE_CARD_SAID.title(plan);
     const title = englishOf(titleSaid);
     const offer: Offer = {
@@ -368,6 +368,8 @@ function moveBody(plan: RepositoryMove, joining: MoveImpact): string {
     parts.push(
       saidMark(said("projectsMoveAutomations", { count: joining.automations, project }), "p"),
     );
+  if (joining.fileRules)
+    parts.push(saidMark(said("projectsMoveFileRules", { count: joining.fileRules, project }), "p"));
   if (plan.target.kind === "existing")
     parts.push(saidMark(said("projectsMoveDirections", { project }), "p"));
   const leaving = plan.sources.filter((source) => source.empties);

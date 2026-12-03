@@ -1767,6 +1767,20 @@
       <string>與移出清單之專案相關的 %1$ld 項自動化，之後改為與 %2$@ 相關。</string>
     </dict>
   </dict>
+  <key>projectsMoveFileRules</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>移動的儲存庫檔案中的 %1$ld 項自動化會以關閉狀態移到 %2$@，請在那裡重新開啟。</string>
+    </dict>
+  </dict>
   <key>projectsMoveFinishedTasks</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

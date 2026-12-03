@@ -19,6 +19,10 @@
   "projectsMoveColumnNow": "当前项目",
   "projectsMoveColumnRepository": "仓库",
   "projectsMoveDirections": "为 {project} 中任一仓库保存的指引，之后会作用于其中每个仓库，包括这些仓库。",
+  "projectsMoveFileRules": {
+    "plural": "count",
+    "other": "移动的仓库文件中的 {count} 项自动化会以关闭状态移到 {project}，请在那里重新打开。"
+  },
   "projectsMoveFinishedTasks": {
     "plural": "count",
     "other": "{count} 项已完成的任务随之移动，编号不变。"

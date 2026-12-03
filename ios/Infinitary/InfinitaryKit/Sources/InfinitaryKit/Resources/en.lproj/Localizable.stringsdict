@@ -2019,6 +2019,22 @@
       <string>%1$ld automations about the projects that leave the list are then about %2$@.</string>
     </dict>
   </dict>
+  <key>projectsMoveFileRules</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld automation from the moving repositories' files moves to %2$@ turned off; turn it on again there.</string>
+      <key>other</key>
+      <string>%1$ld automations from the moving repositories' files move to %2$@ turned off; turn each on again there.</string>
+    </dict>
+  </dict>
   <key>projectsMoveFinishedTasks</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

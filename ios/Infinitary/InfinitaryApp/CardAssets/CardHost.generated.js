@@ -63301,6 +63301,101 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Directions saved for any repository in ${project} then reach every one of them, these included.`;
   }
+  function projectsMoveFileRules(input2) {
+    const count = formatNumber(input2.count);
+    const project = input2.project;
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `تنتقل ${count} أتمتة من ملفات المستودعات المنقولة إلى ${project} وهي متوقفة؛ شغّلها هناك من جديد.`;
+          case "one":
+            return `تنتقل ${count} أتمتة من ملفات المستودعات المنقولة إلى ${project} وهي متوقفة؛ شغّلها هناك من جديد.`;
+          case "two":
+            return `تنتقل ${count} أتمتتان من ملفات المستودعات المنقولة إلى ${project} وهما متوقفتان؛ شغّل كلًّا منهما هناك من جديد.`;
+          case "few":
+            return `تنتقل ${count} أتمتات من ملفات المستودعات المنقولة إلى ${project} وهي متوقفة؛ شغّل كلًّا منها هناك من جديد.`;
+          case "many":
+            return `تنتقل ${count} أتمتةً من ملفات المستودعات المنقولة إلى ${project} وهي متوقفة؛ شغّل كلًّا منها هناك من جديد.`;
+          default:
+            return `تنتقل ${count} أتمتة من ملفات المستودعات المنقولة إلى ${project} وهي متوقفة؛ شغّل كلًّا منها هناك من جديد.`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} Automatisierung aus den Dateien der verschobenen Repositorys kommt ausgeschaltet zu ${project}; schalte sie dort wieder ein.`;
+          default:
+            return `${count} Automatisierungen aus den Dateien der verschobenen Repositorys kommen ausgeschaltet zu ${project}; schalte jede dort wieder ein.`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} automatización de los archivos de los repositorios que se mueven pasa a ${project} desactivada; vuelve a activarla allí.`;
+          case "many":
+            return `${count} de automatizaciones de los archivos de los repositorios que se mueven pasan a ${project} desactivadas; vuelve a activar cada una allí.`;
+          default:
+            return `${count} automatizaciones de los archivos de los repositorios que se mueven pasan a ${project} desactivadas; vuelve a activar cada una allí.`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} automatisation issue des fichiers des dépôts déplacés passe à ${project} désactivée ; réactive-la là-bas.`;
+          case "many":
+            return `${count} d’automatisations issues des fichiers des dépôts déplacés passent à ${project} désactivées ; réactive chacune là-bas.`;
+          default:
+            return `${count} automatisations issues des fichiers des dépôts déplacés passent à ${project} désactivées ; réactive chacune là-bas.`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `移動するリポジトリのファイルにある自動化${count}件は、オフの状態で ${project} に移ります。移動先でもう一度オンにしてください。`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `옮기는 저장소의 파일에 있는 자동화 ${count}개는 꺼진 상태로 ${project}(으)로 옮겨져요. 그곳에서 다시 켜 주세요.`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} automação dos arquivos dos repositórios movidos vai para ${project} desligada; ligue-a de novo lá.`;
+          case "many":
+            return `${count} automações dos arquivos dos repositórios movidos vão para ${project} desligadas; ligue cada uma de novo lá.`;
+          default:
+            return `${count} automações dos arquivos dos repositórios movidos vão para ${project} desligadas; ligue cada uma de novo lá.`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `移动的仓库文件中的 ${count} 项自动化会以关闭状态移到 ${project}，请在那里重新打开。`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `移動的儲存庫檔案中的 ${count} 項自動化會以關閉狀態移到 ${project}，請在那裡重新開啟。`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[${count} áûţöɱáţîöñ ƒŕöɱ ţĥé ɱöṽîñĝ ŕéþöšîţöŕîéš' ƒîļéš ɱöṽéš ţö ${project} ţûŕñéð öƒƒ; ţûŕñ îţ öñ áĝáîñ ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+          default:
+            return `[${count} áûţöɱáţîöñš ƒŕöɱ ţĥé ɱöṽîñĝ ŕéþöšîţöŕîéš' ƒîļéš ɱöṽé ţö ${project} ţûŕñéð öƒƒ; ţûŕñ éáçĥ öñ áĝáîñ ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `${count}‮ automation from the moving repositories' files moves to ‬${project}‮ turned off; turn it on again there.‬`;
+          default:
+            return `${count}‮ automations from the moving repositories' files move to ‬${project}‮ turned off; turn each on again there.‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `${count} automation from the moving repositories' files moves to ${project} turned off; turn it on again there.`;
+      default:
+        return `${count} automations from the moving repositories' files move to ${project} turned off; turn each on again there.`;
+    }
+  }
   function projectsMoveFinishedTasks(input2) {
     const count = formatNumber(input2.count);
     switch (currentLanguage()) {
@@ -136921,6 +137016,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     projectsMoveColumnNow,
     projectsMoveColumnRepository,
     projectsMoveDirections,
+    projectsMoveFileRules,
     projectsMoveFinishedTasks,
     projectsMoveKeeps,
     projectsMoveLeaves,
@@ -141286,6 +141382,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "projectsMoveColumnNow": [],
     "projectsMoveColumnRepository": [],
     "projectsMoveDirections": ["project"],
+    "projectsMoveFileRules": ["count", "project"],
     "projectsMoveFinishedTasks": ["count"],
     "projectsMoveKeeps": [],
     "projectsMoveLeaves": ["count"],

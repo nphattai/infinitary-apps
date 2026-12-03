@@ -2019,6 +2019,22 @@
       <string>%1$ld Automatisierungen zu den Projekten, die die Liste verlassen, gelten danach %2$@.</string>
     </dict>
   </dict>
+  <key>projectsMoveFileRules</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld Automatisierung aus den Dateien der verschobenen Repositorys kommt ausgeschaltet zu %2$@; schalte sie dort wieder ein.</string>
+      <key>other</key>
+      <string>%1$ld Automatisierungen aus den Dateien der verschobenen Repositorys kommen ausgeschaltet zu %2$@; schalte jede dort wieder ein.</string>
+    </dict>
+  </dict>
   <key>projectsMoveFinishedTasks</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

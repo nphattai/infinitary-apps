@@ -3027,6 +3027,30 @@
       <string>بعد ذلك تخص %1$ld أتمتة %2$@ بدل المشاريع التي تخرج من القائمة.</string>
     </dict>
   </dict>
+  <key>projectsMoveFileRules</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>zero</key>
+      <string>تنتقل %1$ld أتمتة من ملفات المستودعات المنقولة إلى %2$@ وهي متوقفة؛ شغّلها هناك من جديد.</string>
+      <key>one</key>
+      <string>تنتقل %1$ld أتمتة من ملفات المستودعات المنقولة إلى %2$@ وهي متوقفة؛ شغّلها هناك من جديد.</string>
+      <key>two</key>
+      <string>تنتقل %1$ld أتمتتان من ملفات المستودعات المنقولة إلى %2$@ وهما متوقفتان؛ شغّل كلًّا منهما هناك من جديد.</string>
+      <key>few</key>
+      <string>تنتقل %1$ld أتمتات من ملفات المستودعات المنقولة إلى %2$@ وهي متوقفة؛ شغّل كلًّا منها هناك من جديد.</string>
+      <key>many</key>
+      <string>تنتقل %1$ld أتمتةً من ملفات المستودعات المنقولة إلى %2$@ وهي متوقفة؛ شغّل كلًّا منها هناك من جديد.</string>
+      <key>other</key>
+      <string>تنتقل %1$ld أتمتة من ملفات المستودعات المنقولة إلى %2$@ وهي متوقفة؛ شغّل كلًّا منها هناك من جديد.</string>
+    </dict>
+  </dict>
   <key>projectsMoveFinishedTasks</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

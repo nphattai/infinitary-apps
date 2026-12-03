@@ -2271,6 +2271,24 @@
       <string>%1$ld automações sobre os projetos que saem da lista passam a ser sobre %2$@.</string>
     </dict>
   </dict>
+  <key>projectsMoveFileRules</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld automação dos arquivos dos repositórios movidos vai para %2$@ desligada; ligue-a de novo lá.</string>
+      <key>many</key>
+      <string>%1$ld automações dos arquivos dos repositórios movidos vão para %2$@ desligadas; ligue cada uma de novo lá.</string>
+      <key>other</key>
+      <string>%1$ld automações dos arquivos dos repositórios movidos vão para %2$@ desligadas; ligue cada uma de novo lá.</string>
+    </dict>
+  </dict>
   <key>projectsMoveFinishedTasks</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

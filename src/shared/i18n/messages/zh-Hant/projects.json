@@ -19,6 +19,10 @@
   "projectsMoveColumnNow": "目前專案",
   "projectsMoveColumnRepository": "存放庫",
   "projectsMoveDirections": "為 {project} 中任一存放庫儲存的指引，之後會套用到其中每個存放庫，包括這些存放庫。",
+  "projectsMoveFileRules": {
+    "plural": "count",
+    "other": "移動的儲存庫檔案中的 {count} 項自動化會以關閉狀態移到 {project}，請在那裡重新開啟。"
+  },
   "projectsMoveFinishedTasks": {
     "plural": "count",
     "other": "{count} 項已完成的任務隨之移動，編號不變。"

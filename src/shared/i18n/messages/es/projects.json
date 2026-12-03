@@ -25,6 +25,12 @@
   "projectsMoveColumnNow": "Proyecto ahora",
   "projectsMoveColumnRepository": "Repositorio",
   "projectsMoveDirections": "Las directrices guardadas para cualquier repositorio de {project} llegan entonces a todos ellos, incluidos estos.",
+  "projectsMoveFileRules": {
+    "plural": "count",
+    "one": "{count} automatización de los archivos de los repositorios que se mueven pasa a {project} desactivada; vuelve a activarla allí.",
+    "many": "{count} de automatizaciones de los archivos de los repositorios que se mueven pasan a {project} desactivadas; vuelve a activar cada una allí.",
+    "other": "{count} automatizaciones de los archivos de los repositorios que se mueven pasan a {project} desactivadas; vuelve a activar cada una allí."
+  },
   "projectsMoveFinishedTasks": {
     "plural": "count",
     "one": "{count} tarea terminada también se mueve, con su clave.",

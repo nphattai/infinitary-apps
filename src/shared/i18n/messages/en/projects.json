@@ -22,6 +22,11 @@
   "projectsMoveColumnNow": "Project now",
   "projectsMoveColumnRepository": "Repository",
   "projectsMoveDirections": "Directions saved for any repository in {project} then reach every one of them, these included.",
+  "projectsMoveFileRules": {
+    "plural": "count",
+    "one": "{count} automation from the moving repositories' files moves to {project} turned off; turn it on again there.",
+    "other": "{count} automations from the moving repositories' files move to {project} turned off; turn each on again there."
+  },
   "projectsMoveFinishedTasks": {
     "plural": "count",
     "one": "{count} finished task follows, keys kept.",

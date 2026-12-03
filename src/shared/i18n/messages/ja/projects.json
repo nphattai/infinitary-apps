@@ -19,6 +19,10 @@
   "projectsMoveColumnNow": "現在のプロジェクト",
   "projectsMoveColumnRepository": "リポジトリ",
   "projectsMoveDirections": "{project} のいずれかのリポジトリに保存された方針は、以後これらを含むすべてのリポジトリに適用されます。",
+  "projectsMoveFileRules": {
+    "plural": "count",
+    "other": "移動するリポジトリのファイルにある自動化{count}件は、オフの状態で {project} に移ります。移動先でもう一度オンにしてください。"
+  },
   "projectsMoveFinishedTasks": {
     "plural": "count",
     "other": "完了したタスク{count}件も、キーはそのままで移動します。"
