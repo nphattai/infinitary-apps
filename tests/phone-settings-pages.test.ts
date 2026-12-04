@@ -77,7 +77,10 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
     const context = vm.createContext({});
     vm.runInContext(
       readFileSync(
-        join(import.meta.dirname, "../ios/Infinitary/InfinitaryApp/SettingsWords.generated.js"),
+        join(
+          import.meta.dirname,
+          "../ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/Resources/SettingsWords.generated.js",
+        ),
         "utf8",
       ),
       context,

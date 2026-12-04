@@ -654,7 +654,15 @@
         "!tests/dev-starter.test.ts",
         "!src/core/update/sourceUpdates.test.ts",
         "!src/core/tasks/firstTag.integration.test.ts",
-        "!tests/app-store-checkout.test.ts"
+        "!tests/app-store-checkout.test.ts",
+        "!src/headless/daemon.integration.test.ts",
+        "!src/headless/localDoor.integration.test.ts",
+        "!src/headless/localDoor.home.integration.test.ts",
+        "!src/headless/browser/taskBrowserSidecar.integration.test.ts",
+        "!src/headless/browser/taskBrowserSidecar.chrome.integration.test.ts",
+        "!tests/hybrid-e2e/core-daemon.test.ts",
+        "!tests/hybrid-e2e/task-browser.test.ts",
+        "!tests/hybrid-e2e/local-door-home.test.ts"
       ],
       "plugins": ["./tests/lint/unit-cohort.grit"]
     }

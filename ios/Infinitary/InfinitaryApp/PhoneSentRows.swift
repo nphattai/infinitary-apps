@@ -1,5 +1,6 @@
 import ImageIO
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 extension EnvironmentValues {

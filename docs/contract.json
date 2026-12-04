@@ -997,6 +997,17 @@
         "expired": 410,
         "none": 404
       }
+    },
+    "localDoor": {
+      "folder": "local-door",
+      "files": {
+        "address": "address",
+        "pin": "pin",
+        "key": "key",
+        "run": "run"
+      },
+      "keyHeader": "x-infinitary-local-key",
+      "commandPath": "/command"
     }
   },
   "requests": {

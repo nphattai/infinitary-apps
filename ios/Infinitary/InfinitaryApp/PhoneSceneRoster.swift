@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// A presentation of existing board facts. No title, prose or age decides whether someone is working.

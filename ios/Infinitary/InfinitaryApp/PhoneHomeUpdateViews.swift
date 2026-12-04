@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// INF-4012's direction 1: the computer's own update, seen and started from the phone (docs/ios.md, "Updating the

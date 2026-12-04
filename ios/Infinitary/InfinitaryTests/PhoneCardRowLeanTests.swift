@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// INF-3704, the captain's "why is there a horizontal line towards the top of the card i'm dragging? that seems
 /// unintended": on iOS 27 a leaning card's own scroller drew the top bar's edge band, a lighter strip along the card's

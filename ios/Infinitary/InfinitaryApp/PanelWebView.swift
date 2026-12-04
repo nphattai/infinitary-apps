@@ -1,5 +1,6 @@
 import CryptoKit
 import InfinitaryKit
+import InfinitaryUI
 import Observation
 import SwiftUI
 @preconcurrency import WebKit

@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// INF-1963: the question bubble itself opens and folds the message, with no separate Show all link.

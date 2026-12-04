@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// Settings → Appearance → Theme as one group of tiles, as on the computer (INF-6888's part 3): Device, Dark, Light and

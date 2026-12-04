@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// INF-1325: the captain asked the phone's orbits to work as the desktop's updated ones do.
 /// The desktop's own seat choices, recorded by scripts/generate-phone-scene.ts through arrivals and departures,

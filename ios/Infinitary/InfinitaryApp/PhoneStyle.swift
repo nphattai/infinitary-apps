@@ -1,4 +1,5 @@
 import SwiftUI
+import InfinitaryUI
 
 /// INF-589 item 15: one reading column, centred, holds the card, its pager, the message box, Tasks and Activity on any width.
 enum PhoneColumn {

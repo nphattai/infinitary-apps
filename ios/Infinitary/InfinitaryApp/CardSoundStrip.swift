@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// A card's sound clip as the phone plays it (docs/card-authoring.md "Sound clips", docs/ios.md "Sound clips"): the one

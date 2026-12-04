@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// INF-3887: the phone's log reader, the twin of the desktop's. A merge card names each proof log by one line, its name

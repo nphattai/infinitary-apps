@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// INF-6888's part 3, approved by the captain: the phone wears the computer's built-in color themes, each device its
 /// own pick. These read the colors a pick draws through the same trait and environment the app's window carries.

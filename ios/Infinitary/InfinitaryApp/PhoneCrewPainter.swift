@@ -1,4 +1,5 @@
 import SwiftUI
+import InfinitaryUI
 
 /// Native solids share desktop vertices, edges, depth projection, heat, the banked background-wait ring and the waiting-on-you beacon.
 enum PhoneCrewPainter {

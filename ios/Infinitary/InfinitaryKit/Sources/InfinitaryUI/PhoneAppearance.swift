@@ -1,64 +1,70 @@
 import InfinitaryKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 /// The captain's Approve and build on a theme of the phone's own (`PhoneLook`): the one owner of this device's choice.
 /// A change is saved at once, so it survives a relaunch and an update, and it is never sent to the computer.
-@MainActor @Observable final class PhoneAppearance {
-    var look: PhoneLook { didSet { look.save() } }
+@MainActor @Observable public final class PhoneAppearance {
+    public var look: PhoneLook { didSet { look.save(in: defaults) } }
     /// The person's own themes as each kept computer last sent them, by its pin (`PhoneOwnThemes`); this is their one
     /// writer.
     private var ownLists: [String: [PhoneOwnTheme]]
     /// The pin of the computer heard last, whose own themes Yours lists first.
     private var heardFrom: String?
     /// Every kept computer's own themes together, as Yours lists them.
-    private(set) var ownThemes: [PhoneOwnTheme]
+    public private(set) var ownThemes: [PhoneOwnTheme]
     /// The captain's Split at the fold (`PhoneFoldSplit`): off, an open iPhone Duo lays out as an iPad does.
-    var splitAtFold: Bool { didSet { PhoneFoldSplit.save(splitAtFold) } }
+    public var splitAtFold: Bool { didSet { PhoneFoldSplit.save(splitAtFold, in: defaults) } }
     /// The captain's Maximize card (`PhoneCardMaximized`): Home's card takes the window wherever a side panel shares it.
-    var cardMaximized: Bool { didSet { PhoneCardMaximized.save(cardMaximized) } }
+    public var cardMaximized: Bool { didSet { PhoneCardMaximized.save(cardMaximized, in: defaults) } }
     /// An explicit Show panels / Fold panels choice for the open split Duo. No choice means card first.
     private static let duoPanelsKey = "phone-panels-shown"
-    var duoPanelsShown: Bool { didSet { UserDefaults.standard.set(duoPanelsShown, forKey: Self.duoPanelsKey) } }
+    public var duoPanelsShown: Bool { didSet { defaults.set(duoPanelsShown, forKey: Self.duoPanelsKey) } }
     /// Whether this device has shown a fold, which brings Split at the fold into Settings → Appearance.
-    private(set) var foldSeen: Bool
+    public private(set) var foldSeen: Bool
     /// The captain's off switch for the Pencil's placement (`PhonePencilTop`): off, the message box keeps to the foot.
-    var pencilTop: Bool { didSet { PhonePencilTop.save(pencilTop) } }
+    public var pencilTop: Bool { didSet { PhonePencilTop.save(pencilTop, in: defaults) } }
     /// Whether this device has seen an Apple Pencil, which brings that switch into Settings → Appearance.
-    private(set) var pencilSeen: Bool
+    public private(set) var pencilSeen: Bool
+    private let defaults: UserDefaults
 
-    init() {
-        look = PhoneLook.saved()
-        let lists = PhoneOwnThemes.saved(), together = PhoneOwnThemes.together(lists)
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        look = PhoneLook.saved(in: defaults)
+        let lists = PhoneOwnThemes.saved(in: defaults), together = PhoneOwnThemes.together(lists)
         PhoneOwnPalettes.keep(together)
         ownLists = lists
         ownThemes = together
-        splitAtFold = PhoneFoldSplit.saved()
-        cardMaximized = PhoneCardMaximized.saved()
-        foldSeen = PhoneFoldSplit.foldSeen()
-        pencilTop = PhonePencilTop.saved()
-        pencilSeen = PhonePencilTop.pencilSeen()
-        duoPanelsShown = UserDefaults.standard.bool(forKey: Self.duoPanelsKey)
+        splitAtFold = PhoneFoldSplit.saved(in: defaults)
+        cardMaximized = PhoneCardMaximized.saved(in: defaults)
+        foldSeen = PhoneFoldSplit.foldSeen(in: defaults)
+        pencilTop = PhonePencilTop.saved(in: defaults)
+        pencilSeen = PhonePencilTop.pencilSeen(in: defaults)
+        duoPanelsShown = defaults.bool(forKey: Self.duoPanelsKey)
     }
 
     /// A window reported a fold running down it, as an iPhone Duo open like a book does.
-    func sawFold() {
+    public func sawFold() {
         guard !foldSeen else { return }
         foldSeen = true
-        PhoneFoldSplit.saveFoldSeen()
+        PhoneFoldSplit.saveFoldSeen(in: defaults)
     }
 
     /// The window saw an Apple Pencil touch or hover, or iPadOS expects Pencil input.
-    func sawPencil() {
+    public func sawPencil() {
         guard !pencilSeen else { return }
         pencilSeen = true
-        PhonePencilTop.savePencilSeen()
+        PhonePencilTop.savePencilSeen(in: defaults)
     }
 
     /// The computer with `pin` sent its own themes again. Another kept computer's list stays, so a pick from it survives
     /// showing this one; a pick no kept computer lists any longer goes back to its base, as the computer's own window
     /// does when the theme it wears is removed.
-    func heard(_ themes: [PhoneOwnTheme], from pin: String) {
+    public func heard(_ themes: [PhoneOwnTheme], from pin: String) {
         heardFrom = pin
         var lists = ownLists
         lists[pin] = themes
@@ -66,26 +72,28 @@ import UIKit
     }
 
     /// The kept computers changed: a forgotten one's own themes leave Yours with it.
-    func kept(_ pins: Set<String>) {
+    public func kept(_ pins: Set<String>) {
         keep(ownLists.filter { pins.contains($0.key) })
     }
 
     private func keep(_ lists: [String: [PhoneOwnTheme]]) {
         let together = PhoneOwnThemes.together(lists, first: heardFrom)
-        if lists != ownLists { ownLists = lists; PhoneOwnThemes.save(lists) }
+        if lists != ownLists { ownLists = lists; PhoneOwnThemes.save(lists, in: defaults) }
         guard together != ownThemes else { return }
-        let base = look.style
+        let base = look.themeStyle
         PhoneOwnPalettes.keep(together)
         ownThemes = together
-        if case .own(let id) = look, !together.contains(where: { $0.id == id }) { look = base == .light ? .light : base == .dark ? .dark : .device }
+        if case .own(let id) = look, !together.contains(where: { $0.id == id }) {
+            look = base == .light ? .light : base == .dark ? .dark : .device
+        }
     }
 
     /// Every choice in the order Settings lists them: Device, Dark, Light, the built-in themes, then Yours.
-    var looks: [PhoneLook] { PhoneLook.allCases + ownThemes.map { .own($0.id) } }
+    public var looks: [PhoneLook] { PhoneLook.allCases + ownThemes.map { .own($0.id) } }
 
     /// The next choice to the left (-1) or right (1) of the current one, kept at the ends, as a segmented control's
     /// arrows move.
-    func step(by offset: Int) {
+    public func step(by offset: Int) {
         let looks = looks
         guard let at = looks.firstIndex(of: look), looks.indices.contains(at + offset) else { return }
         look = looks[at + offset]
@@ -93,20 +101,24 @@ import UIKit
 }
 
 extension PhoneLook {
-    /// Device leaves the window to the system's own setting, so iOS's Automatic switching keeps working; a built-in
+    /// Device leaves the window to the system's own setting, so automatic switching keeps working; a built-in
     /// color theme sets its base, so everything that knows only Dark and Light follows that.
-    var style: UIUserInterfaceStyle {
+    public var themeStyle: PhoneThemeStyle {
         switch self {
         case .device: .unspecified
         case .dark: .dark
         case .light: .light
-        case .theme(let theme): theme.style
+        case .theme(let theme): theme.themeStyle
         case .own(let id): PhoneOwnPalettes.entry(id: id).map { $0.theme.isDark ? .dark : .light } ?? .unspecified
         }
     }
 
+    #if canImport(UIKit)
+    public var style: UIUserInterfaceStyle { themeStyle.uiUserInterfaceStyle }
+    #endif
+
     /// What the window's theme trait carries: a built-in theme's id, an own theme's key, or nothing.
-    var traitValue: String? {
+    public var traitValue: String? {
         switch self {
         case .device, .dark, .light: nil
         case .theme(let theme): theme.rawValue
@@ -115,28 +127,34 @@ extension PhoneLook {
     }
 }
 
+#if canImport(UIKit)
 /// Sets the style and the color theme of the window it sits in. Sheets, the keyboard, card web views and the crew all
 /// read their appearance from that window, so one setting changes every screen at once. Each window of an iPad's several
 /// windows carries its own copy, so a new window starts in the chosen theme too. SwiftUI's own views read the theme
 /// through the trait's bridged environment value (`PhoneColorThemeTrait`).
-struct PhoneWindowLook: UIViewRepresentable {
-    let look: PhoneLook
+public struct PhoneWindowLook: UIViewRepresentable {
+    public let look: PhoneLook
     /// The own themes kept, so a theme saved again under its name reaches the window as its new key.
-    let ownThemes: [PhoneOwnTheme]
+    public let ownThemes: [PhoneOwnTheme]
 
-    func makeUIView(context: Context) -> Marker {
+    public init(look: PhoneLook, ownThemes: [PhoneOwnTheme]) {
+        self.look = look
+        self.ownThemes = ownThemes
+    }
+
+    public func makeUIView(context: Context) -> Marker {
         let view = Marker()
         view.isUserInteractionEnabled = false
         view.isAccessibilityElement = false
         return view
     }
 
-    func updateUIView(_ view: Marker, context: Context) { view.drawn = Marker.Drawn(style: look.style, theme: look.traitValue) }
+    public func updateUIView(_ view: Marker, context: Context) { view.drawn = Marker.Drawn(style: look.style, theme: look.traitValue) }
 
-    final class Marker: UIView {
+    public final class Marker: UIView {
         struct Drawn: Equatable { var style: UIUserInterfaceStyle = .unspecified, theme: String? }
         var drawn = Drawn() { didSet { if drawn != oldValue { apply() } } }
-        override func didMoveToWindow() { super.didMoveToWindow(); apply() }
+        public override func didMoveToWindow() { super.didMoveToWindow(); apply() }
         private func apply() {
             guard let window else { return }
             if window.overrideUserInterfaceStyle != drawn.style { window.overrideUserInterfaceStyle = drawn.style }
@@ -150,3 +168,30 @@ struct PhoneWindowLook: UIViewRepresentable {
         }
     }
 }
+#elseif canImport(AppKit)
+public struct PhoneWindowLook: NSViewRepresentable {
+    public let look: PhoneLook
+    public let ownThemes: [PhoneOwnTheme]
+
+    public init(look: PhoneLook, ownThemes: [PhoneOwnTheme]) {
+        self.look = look
+        self.ownThemes = ownThemes
+    }
+
+    public func makeNSView(context: Context) -> Marker { Marker() }
+
+    public func updateNSView(_ view: Marker, context: Context) { view.drawn = Marker.Drawn(style: look.themeStyle) }
+
+    public final class Marker: NSView {
+        struct Drawn: Equatable { var style: PhoneThemeStyle = .unspecified }
+        var drawn = Drawn() { didSet { if drawn != oldValue { apply() } } }
+        public override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); apply() }
+        private func apply() {
+            guard let window else { return }
+            if window.appearance?.name != drawn.style.nsAppearanceName {
+                window.appearance = drawn.style.nsAppearance
+            }
+        }
+    }
+}
+#endif

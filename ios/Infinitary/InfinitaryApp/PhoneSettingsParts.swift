@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// One keyboard stop of a Settings page (docs/ios.md, "Settings pages in the computer's words"): a row or a control

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "e2e-hybrid-mvp",
+      "reason": "Internal opaque-box hybrid E2E test suite for the Phase 0/Phase 1 headless Node core daemon, Local Door, Task Browser sidecar, InfinitaryKit, and macOS MVP; no user-facing app behavior changes."
+    }
+  ]
+}

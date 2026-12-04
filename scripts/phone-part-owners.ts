@@ -51,9 +51,9 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryApp/Notices/swift-certificates-NOTICE.txt",
     "ios/Infinitary/InfinitaryApp/Notices/swift-crypto-LICENSE.txt",
     "ios/Infinitary/InfinitaryApp/Notices/swift-crypto-NOTICE.txt",
-    "ios/Infinitary/InfinitaryApp/PhoneAppearance.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryUI/PhoneAppearance.swift",
     // INF-6888's part 3: the chosen color theme every part's window carries, and the Theme tiles in Settings.
-    "ios/Infinitary/InfinitaryApp/PhoneColorTheme.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryUI/PhoneColorTheme.swift",
     "ios/Infinitary/InfinitaryApp/PhoneThemeTiles.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneColorThemes.generated.swift",
     // The person's own themes the computer sends, kept for Yours, and the rule cards and panels draw them with.
@@ -87,7 +87,7 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryApp/PhoneSettingsSheet.swift",
     "ios/Infinitary/InfinitaryApp/PhoneStyle.swift",
     "ios/Infinitary/InfinitaryApp/PhoneSymbol.swift",
-    "ios/Infinitary/InfinitaryApp/PhoneTheme.generated.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryUI/PhoneTheme.generated.swift",
     "ios/Infinitary/InfinitaryApp/PhoneWorkspace.swift",
     "ios/Infinitary/InfinitaryKit/Package.resolved",
     "ios/Infinitary/InfinitaryKit/Package.swift",
@@ -107,7 +107,12 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneRecordRules.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneUpdate.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneWords.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/ActivityLine.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/LocalDoor.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneSocket.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/ReadOnlySession.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/ReadOnlySession+Dial.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/ReadOnlySession+LocalDoor.swift",
     // INF-5445 piece 2: every card's draft, which the session reads at each welcome and every card on Home writes.
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneCardDrafts.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneDraftSync.swift",
@@ -299,7 +304,7 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   // INF-3563: the Settings list reads its five computer rows in the join-read part too, so what answers them is
   // both parts'; each page's own drawing is the settings part's.
   { parts: [...family("settings"), "join-read"], files: [
-    "ios/Infinitary/InfinitaryApp/SettingsWords.generated.js",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/Resources/SettingsWords.generated.js",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneSettings.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneSettingsWords.swift",
   ] },
@@ -346,7 +351,10 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   { parts: [...family("settings"), ...family("panels"), "join-read"], files: ["tests/helpers/phoneSettings.ts"] },
   // Every native gate runs the Swift package tests before its part. One smoke part owns their inputs; the weak-link
   // part's own package target (INF-4326) is its test code, read in affected-phone.
-  { parts: ["join-read"], files: ["ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/"] },
+  { parts: ["join-read"], files: [
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/LocalDoorContract.generated.swift",
+    "ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/",
+  ] },
   // The test phone's identity kept in memory is shared by the package tests and the weak-link part's target.
   { parts: ["join-read", "weak-link"], files: ["ios/Infinitary/InfinitaryKit/Tests/PhoneTestIdentity/"] },
 ];

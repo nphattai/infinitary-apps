@@ -1,5 +1,13 @@
 import { fork } from "node:child_process";
+import { createInterface } from "node:readline";
 import type { HostChildProcess, HostChildSpawner } from "../host";
+
+export type ForkChildOptions = {
+  stdio?: "inherit" | "ignore" | "pipe";
+  serialization?: "json" | "advanced";
+};
+
+type OutputListener = Parameters<NonNullable<HostChildProcess["onOutput"]>>[0];
 
 /**
  * A `HostChildSpawner` over Node's own `fork`, for a host with no Electron:
@@ -7,12 +15,24 @@ import type { HostChildProcess, HostChildSpawner } from "../host";
  * instead (src/main/host/electronHost.ts), because the packaged binary's
  * run-as-node fuse is off and `fork` would start the whole app.
  */
-export function forkChildProcess(entryPath: string): HostChildSpawner {
+export function forkChildProcess(
+  entryPath: string,
+  options: ForkChildOptions = {},
+): HostChildSpawner {
+  const stdioMode = options.stdio ?? "inherit";
+  const stdio: ["ignore", "inherit" | "ignore" | "pipe", "inherit" | "ignore" | "pipe", "ipc"] =
+    stdioMode === "pipe"
+      ? ["ignore", "pipe", "pipe", "ipc"]
+      : stdioMode === "ignore"
+        ? ["ignore", "ignore", "ignore", "ipc"]
+        : ["ignore", "inherit", "inherit", "ipc"];
+
   return {
     spawn: (): HostChildProcess => {
       const child = fork(entryPath, [], {
         execArgv: [],
-        stdio: ["ignore", "inherit", "inherit", "ipc"],
+        stdio,
+        ...(options.serialization ? { serialization: options.serialization } : {}),
       });
       let stopped = false;
       const stop = (): void => {
@@ -21,10 +41,25 @@ export function forkChildProcess(entryPath: string): HostChildSpawner {
         child.kill("SIGKILL");
       };
       const exitListeners: ((code: number | null) => void)[] = [];
+      const outputListeners: OutputListener[] = [];
       child.once("exit", (code) => {
         stopped = true;
         for (const listener of exitListeners) listener(code);
       });
+      if (stdioMode === "pipe") {
+        for (const [stream, readable] of [
+          ["stdout", child.stdout],
+          ["stderr", child.stderr],
+        ] as const) {
+          if (!readable) continue;
+          createInterface({ input: readable, crlfDelay: Number.POSITIVE_INFINITY }).on(
+            "line",
+            (line) => {
+              for (const listener of outputListeners) listener(stream, line);
+            },
+          );
+        }
+      }
       return {
         pid: child.pid,
         postMessage: (message) => {
@@ -39,6 +74,13 @@ export function forkChildProcess(entryPath: string): HostChildSpawner {
         onExit: (listener) => {
           exitListeners.push(listener);
         },
+        ...(stdioMode === "pipe"
+          ? {
+              onOutput: (listener: OutputListener) => {
+                outputListeners.push(listener);
+              },
+            }
+          : {}),
         kill: stop,
       };
     },

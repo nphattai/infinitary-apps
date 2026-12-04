@@ -6,7 +6,7 @@ import Synchronization
 public final class PinnedTransport: NSObject, URLSessionDelegate, URLSessionTaskDelegate, URLSessionWebSocketDelegate,
     @unchecked Sendable {
     private let pin: String
-    private let phone: PhoneIdentity
+    private let phone: PhoneIdentity?
     private var session: URLSession!
     private let rejectedPin = Mutex(false)
     private enum Opening { case waiting([CheckedContinuation<Void, Error>]), opened, failed }
@@ -14,7 +14,9 @@ public final class PinnedTransport: NSObject, URLSessionDelegate, URLSessionTask
 
     public enum Purpose { case pairing, connection }
 
-    public init(pin: String, phone: PhoneIdentity, purpose: Purpose) {
+    public var didRejectPin: Bool { rejectedPin.withLock { $0 } }
+
+    public init(pin: String, phone: PhoneIdentity?, purpose: Purpose) {
         self.pin = pin; self.phone = phone
         super.init()
         let config = URLSessionConfiguration.ephemeral
@@ -150,8 +152,12 @@ public final class PinnedTransport: NSObject, URLSessionDelegate, URLSessionTask
     }
 
     /// A socket on another path of a pinned computer, such as a computer that keeps a copy answers a phone on.
-    public func socket(at address: String, path: String, maxFrameBytes: Int) throws -> URLSessionWebSocketTask {
-        let socket = session.webSocketTask(with: try JoinLink.url(address, path: path, websocket: true))
+    public func socket(at address: String, path: String, maxFrameBytes: Int, headers: [String: String] = [:]) throws -> URLSessionWebSocketTask {
+        var request = URLRequest(url: try JoinLink.url(address, path: path, websocket: true))
+        for (field, value) in headers {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
+        let socket = session.webSocketTask(with: request)
         socket.maximumMessageSize = maxFrameBytes
         socket.resume()
         return socket
@@ -171,8 +177,13 @@ public final class PinnedTransport: NSObject, URLSessionDelegate, URLSessionTask
             // Deliberately trusts the paired public key, not the self-signed envelope's name/date.
             completionHandler(.useCredential, URLCredential(trust: trust))
         case NSURLAuthenticationMethodClientCertificate:
-            completionHandler(.useCredential, URLCredential(identity: phone.identity,
-                certificates: [phone.certificate], persistence: .forSession))
+            if let phone {
+                completionHandler(.useCredential, URLCredential(identity: phone.identity,
+                    certificates: [phone.certificate], persistence: .forSession))
+            } else {
+                // Local Door does not require a client cert; continue TLS 1.3 without one when requested.
+                completionHandler(.useCredential, nil)
+            }
         default: completionHandler(.cancelAuthenticationChallenge, nil)
         }
     }

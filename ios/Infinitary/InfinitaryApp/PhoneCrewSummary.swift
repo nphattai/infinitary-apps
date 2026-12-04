@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// INF-1926, the captain's pick: a crewmate's summary in the system's standard sheet. It is the desktop's crew summary

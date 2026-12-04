@@ -3,6 +3,12 @@ import { join } from "node:path";
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import {
+  COMMAND_PATH,
+  LOCAL_DOOR_FILES,
+  LOCAL_DOOR_FOLDER,
+  LOCAL_DOOR_KEY_HEADER,
+} from "./connection";
+import {
   CUSTOM_API_SIGN_INS_SINCE,
   FORGE_SIGN_INS_SINCE,
   PLACED_WORK_SINCE,
@@ -139,6 +145,12 @@ describe("the published contract", () => {
     expect(Object.keys(published.downloadOrders.requests)).toEqual(DOWNLOAD_ORDER_CHANNELS);
     expect(published.downloadOrders.since).toBe(WORK_DOWNLOAD_SINCE);
     expect(Object.keys(published.sourceOrders.requests)).toEqual(SOURCE_ORDER_CHANNELS);
+    expect(published.connection.localDoor).toEqual({
+      folder: LOCAL_DOOR_FOLDER,
+      files: LOCAL_DOOR_FILES,
+      keyHeader: LOCAL_DOOR_KEY_HEADER,
+      commandPath: COMMAND_PATH,
+    });
   });
 
   // docs/contract.md: checking for a kept copy and installing a package are separate capabilities.

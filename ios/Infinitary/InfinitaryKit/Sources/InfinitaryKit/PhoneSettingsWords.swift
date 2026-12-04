@@ -9,6 +9,13 @@ import JavaScriptCore
     private let context: JSContext
     private let function: JSValue
 
+    /// The Settings rules script bundled in `InfinitaryKit` (`Bundle.module`), with `Bundle.main` fallback.
+    nonisolated public static var bundledScript: String? {
+        let url = Bundle.module.url(forResource: "SettingsWords.generated", withExtension: "js")
+            ?? Bundle.main.url(forResource: "SettingsWords.generated", withExtension: "js")
+        return url.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    }
+
     /// Nil when the script does not load: every page then stays unread, and its row stays off Settings.
     public init?(script: String) {
         guard let context = JSContext() else { return nil }

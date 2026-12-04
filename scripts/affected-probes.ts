@@ -206,6 +206,16 @@ export const PROBES = [
     files: ["src/main/host/chrome/chromeEngine.integration.test.ts"],
     paths: ["src/main/host/chrome/", "src/main/host/pageProtocol.ts", "src/core/browser/connectionGuard.ts"],
   },
+  {
+    why: "on-demand headless Chromium/Playwright task browser sidecar and probes",
+    files: ["src/headless/browser/taskBrowserSidecar.chrome.integration.test.ts"],
+    paths: [
+      "src/headless/browser/",
+      "src/main/host/chrome/",
+      "src/main/host/pageProtocol.ts",
+      "src/core/browser/connectionGuard.ts",
+    ],
+  },
 ] as const;
 
 export const PROBE_FILES: readonly string[] = PROBES.flatMap((row) => row.files);

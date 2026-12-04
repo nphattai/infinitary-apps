@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "local-door-home-contract",
+      "reason": "Internal Phase 0 extended Local Door contract metadata, Swift Local Door contract generator, and Local Door home channel integration tests; not yet exposed to Infinitary users."
+    }
+  ]
+}

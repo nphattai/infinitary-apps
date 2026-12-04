@@ -1,5 +1,6 @@
 @preconcurrency import AVKit
 import InfinitaryKit
+import InfinitaryUI
 import UniformTypeIdentifiers
 import SwiftUI
 @preconcurrency import WebKit

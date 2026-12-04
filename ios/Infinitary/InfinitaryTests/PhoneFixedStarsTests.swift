@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// INF-3634: the captain's Approve and build of the fixed stars - every crewmate the Tasks list shows under Pinned leaves
 /// its orbit for a place in the upper-left sky, lit by a glint - reaches the phone's scene from the same numbers as the

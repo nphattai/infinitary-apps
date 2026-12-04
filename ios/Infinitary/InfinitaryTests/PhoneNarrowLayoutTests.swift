@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// INF-5183: the card-first layout's two narrow cases, which no device's own screen reaches at the default text size,
 /// drawn from the shipped views in a window held to a constrained width. A wide window with no fold, an iPad's, folds

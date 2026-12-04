@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import LocalAuthentication
 import SwiftUI
 

@@ -3,11 +3,16 @@ import Foundation
 import Security
 import X509
 
-/// Device-only identity. Never uses a Mac's keychain, a shared access group or iCloud.
+/// Device-only identity. Never uses a shared access group or iCloud.
 public struct PhoneIdentity: @unchecked Sendable {
     public let identity: SecIdentity
     public let certificate: SecCertificate
     static let label = "com.getinfinitary.infinitary.phone-identity"
+
+    public init(identity: SecIdentity, certificate: SecCertificate) {
+        self.identity = identity
+        self.certificate = certificate
+    }
 
     public static func loadOrCreate() throws -> PhoneIdentity {
         #if os(iOS)
@@ -61,14 +66,125 @@ public struct PhoneIdentity: @unchecked Sendable {
         guard SecIdentityCopyCertificate(identity, &storedCertificate) == errSecSuccess, let storedCertificate
         else { throw storageError() }
         return PhoneIdentity(identity: identity, certificate: storedCertificate)
+        #elseif os(macOS)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassIdentity,
+            kSecAttrLabel as String: label,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecReturnRef as String: true,
+        ]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecSuccess, let item {
+            let identity = item as! SecIdentity
+            var certificate: SecCertificate?
+            guard SecIdentityCopyCertificate(identity, &certificate) == errSecSuccess, let certificate
+            else { throw PhoneError.refused(PhoneMessages.phoneIdentityUnreadable()) }
+            return PhoneIdentity(identity: identity, certificate: certificate)
+        }
+        guard status == errSecItemNotFound else { throw storageError(status) }
+        var old: CFTypeRef?
+        let keyStatus = SecItemCopyMatching([
+            kSecClass as String: kSecClassKey,
+            kSecAttrApplicationTag as String: Data(label.utf8),
+            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecReturnRef as String: true,
+        ] as CFDictionary, &old)
+        let key: P256.Signing.PrivateKey
+        if keyStatus == errSecSuccess, let old {
+            guard let bytes = SecKeyCopyExternalRepresentation(old as! SecKey, nil) as Data?
+            else { throw storageError() }
+            key = try P256.Signing.PrivateKey(x963Representation: bytes)
+        } else if keyStatus == errSecItemNotFound {
+            key = P256.Signing.PrivateKey()
+            var error: Unmanaged<CFError>?
+            guard let secKey = SecKeyCreateWithData(key.x963Representation as CFData, [
+                kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+                kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
+                kSecAttrKeySizeInBits as String: 256,
+            ] as CFDictionary, &error) else { throw storageError() }
+            let stored = SecItemAdd([
+                kSecClass as String: kSecClassKey,
+                kSecValueRef as String: secKey,
+                kSecAttrLabel as String: label,
+                kSecAttrApplicationTag as String: Data(label.utf8),
+                kSecAttrSynchronizable as String: false,
+            ] as CFDictionary, nil)
+            guard stored == errSecSuccess else { throw storageError(stored) }
+        } else { throw storageError(keyStatus) }
+        let cert = try certificate(key: key)
+        let certStatus = SecItemAdd([
+            kSecClass as String: kSecClassCertificate,
+            kSecValueRef as String: cert,
+            kSecAttrLabel as String: label,
+            kSecAttrSynchronizable as String: false,
+        ] as CFDictionary, nil)
+        guard certStatus == errSecSuccess || certStatus == errSecDuplicateItem else { throw storageError(certStatus) }
+        var identity: SecIdentity?
+        let identityStatus = SecIdentityCreateWithCertificate(nil, cert, &identity)
+        if identityStatus == errSecSuccess, let identity {
+            return PhoneIdentity(identity: identity, certificate: cert)
+        }
+        var restored: CFTypeRef?
+        let restoredStatus = SecItemCopyMatching(query as CFDictionary, &restored)
+        guard restoredStatus == errSecSuccess, let restored else { throw storageError(restoredStatus) }
+        let found = restored as! SecIdentity
+        var storedCertificate: SecCertificate?
+        guard SecIdentityCopyCertificate(found, &storedCertificate) == errSecSuccess, let storedCertificate
+        else { throw storageError() }
+        return PhoneIdentity(identity: found, certificate: storedCertificate)
         #else
-        // Unit tests on macOS exercise certificate and pin logic without touching its keychain.
-        // i18n-exempt: thrown only in macOS unit tests, never shown
-        throw PhoneError.refused("Phone identities can only be created on iOS.")
+        // i18n-exempt: unsupported platform fallback, never shown
+        throw PhoneError.refused("Phone identities are unavailable on this platform.")
         #endif
     }
 
-    static func certificate(key: P256.Signing.PrivateKey) throws -> SecCertificate {
+    #if os(macOS)
+    /// Ephemeral P-256 identity imported via `kSecImportToMemoryOnly: true` without touching the macOS Keychain.
+    public static func inMemory() throws -> PhoneIdentity {
+        // LibreSSL strips leading zero bytes when exporting EC private keys into PKCS #12, and SecPKCS12Import drops
+        // a P-256 key shorter than 32 bytes yet still returns errSecSuccess with no identity.
+        var key = P256.Signing.PrivateKey()
+        while key.rawRepresentation.first == 0 { key = P256.Signing.PrivateKey() }
+        let certificate = try certificate(key: key)
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("infinitary-in-memory-identity-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let der = SecCertificateCopyData(certificate) as Data
+        let pem = "-----BEGIN CERTIFICATE-----\n\(der.base64EncodedString(options: .lineLength64Characters))\n-----END CERTIFICATE-----\n"
+        try key.pemRepresentation.write(to: folder.appendingPathComponent("key.pem"), atomically: true, encoding: .utf8)
+        try pem.write(to: folder.appendingPathComponent("certificate.pem"), atomically: true, encoding: .utf8)
+        let passphrase = UUID().uuidString
+        let bundle = Process()
+        bundle.executableURL = URL(fileURLWithPath: "/usr/bin/openssl")
+        bundle.currentDirectoryURL = folder
+        bundle.arguments = [
+            "pkcs12", "-export", "-inkey", "key.pem", "-in", "certificate.pem", "-out", "phone.p12",
+            "-passout", "env:INFINITARY_IDENTITY_PASSPHRASE",
+        ]
+        bundle.environment = ["INFINITARY_IDENTITY_PASSPHRASE": passphrase]
+        try bundle.run()
+        bundle.waitUntilExit()
+        guard bundle.terminationStatus == 0 else { throw PhoneError.refused(PhoneMessages.phoneIdentityNotKept()) }
+        let p12 = try Data(contentsOf: folder.appendingPathComponent("phone.p12"))
+        var items: CFArray?
+        let status = SecPKCS12Import(p12 as CFData, [
+            kSecImportExportPassphrase as String: passphrase,
+            kSecImportToMemoryOnly as String: true,
+        ] as CFDictionary, &items)
+        guard status == errSecSuccess, let item = (items as? [[String: Any]])?.first,
+              let found = item[kSecImportItemIdentity as String]
+        else { throw PhoneError.refused(PhoneMessages.phoneIdentityUnreadable()) }
+        let identity = found as! SecIdentity
+        var read: SecCertificate?
+        guard SecIdentityCopyCertificate(identity, &read) == errSecSuccess, let read
+        else { throw PhoneError.refused(PhoneMessages.phoneIdentityUnreadable()) }
+        return PhoneIdentity(identity: identity, certificate: read)
+    }
+    #endif
+
+    public static func certificate(key: P256.Signing.PrivateKey) throws -> SecCertificate {
         // i18n-exempt: the certificate's subject name, not shown
         let name = try DistinguishedName { CommonName("Infinitary phone") }
         let certificate = try Certificate(version: .v3, serialNumber: .init(),

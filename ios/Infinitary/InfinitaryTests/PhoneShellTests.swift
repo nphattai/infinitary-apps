@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// INF-209: native three-state drawing, and the Mac-authored Activity key/age presentation.
 /// Uses the disposable test home and simulator; no account, camera or signing operation.

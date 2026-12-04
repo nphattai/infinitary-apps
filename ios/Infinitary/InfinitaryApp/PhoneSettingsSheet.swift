@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// The accepted phone Settings plan: the desktop's section names and order, each opening in this same sheet.

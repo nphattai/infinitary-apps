@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "headless-core-daemon-m1",
+      "reason": "Internal Phase 0 headless Node.js core daemon, Local Door host seam, and on-demand Chromium/Playwright task browser sidecar groundwork; not yet exposed to Infinitary users."
+    }
+  ]
+}
