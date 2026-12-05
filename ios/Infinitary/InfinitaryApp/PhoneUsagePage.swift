@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// Settings → Usage on the phone: the period's total, its days, its models and where it went, in the computer's own

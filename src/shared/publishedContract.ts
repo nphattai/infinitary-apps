@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  COMMAND_PATH,
   CONNECTION_CLOSE,
   CONNECTION_MAX_FRAME_BYTES,
   CONNECTION_PATH,
@@ -10,6 +11,9 @@ import {
   fetchAppRefusalSchema,
   fetchAppRequestSchema,
   homeFrameSchema,
+  LOCAL_DOOR_FILES,
+  LOCAL_DOOR_FOLDER,
+  LOCAL_DOOR_KEY_HEADER,
   PAIR_BODY_MAX_BYTES,
   PAIR_PATH,
   PAIR_REFUSAL_STATUS,
@@ -204,6 +208,12 @@ export function publishedContract() {
         request: sent("The request for Infinitary", fetchAppRequestSchema),
         refusal: received("The refusal of Infinitary", fetchAppRefusalSchema),
         refusalStatus: FETCH_APP_REFUSAL_STATUS,
+      },
+      localDoor: {
+        folder: LOCAL_DOOR_FOLDER,
+        files: LOCAL_DOOR_FILES,
+        keyHeader: LOCAL_DOOR_KEY_HEADER,
+        commandPath: COMMAND_PATH,
       },
     },
     requests: Object.fromEntries(

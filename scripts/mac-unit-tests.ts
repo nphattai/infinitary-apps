@@ -61,6 +61,11 @@ export const MAC_UNIT_FILES = [
   "tests/app-store-pictures.test.ts",
   // The live Mac catalog retains its existing offline/opt-in behavior.
   "src/core/pi/piCatalogProbe.test.ts",
+  // Native macOS koffi/better-sqlite3 prebuild check and Darwin Electron coexistence probe.
+  "tests/hybrid-e2e/core-daemon.test.ts",
+  // Native macOS koffi/Foundation NSData and isolated NSPasteboard checks for headless clipboard.
+  "src/headless/browser/headlessClipboard.test.ts",
+  "src/headless/browser/taskBrowserSidecar.integration.test.ts",
 ] as const;
 
 // Shell command substitution in verify.yml passes these exact file filters to

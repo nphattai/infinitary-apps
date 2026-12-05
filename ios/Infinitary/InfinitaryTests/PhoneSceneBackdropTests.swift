@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// INF-3462, the captain: "i want to make the animation never clipped. it can sit underneath other elements". Home's
 /// crew scene was drawn inside the stage between the top bar and the message area, so a short stage, as with the

@@ -28,6 +28,7 @@
   },
   "include": [
     "src/core/**/*.ts",
+    "src/headless/**/*.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
     "src/shared/**/*.ts",

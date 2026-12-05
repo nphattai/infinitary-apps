@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// One keyboard stop of a Settings page (docs/ios.md, "Settings pages in the computer's words"): a row or a control
@@ -98,15 +99,6 @@ struct PhoneDot: View {
         case .busy: PhoneTheme.hot
         case .captain: PhoneTheme.captain
         }
-    }
-}
-
-struct PhoneSectionLabel: View {
-    let words: String
-    init(_ words: String) { self.words = words }
-    var body: some View {
-        Text(words).font(PhoneFont.micro).textCase(.uppercase).tracking(PhoneFont.labelTracking).foregroundStyle(PhoneTheme.secondary)
-            .accessibilityAddTraits(.isHeader)
     }
 }
 

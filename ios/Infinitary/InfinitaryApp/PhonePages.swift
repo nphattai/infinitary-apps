@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 import UIKit
 
@@ -273,6 +274,7 @@ extension View {
     func phoneReadsRoom(_ room: Binding<PhoneLayout.Room>) -> some View {
         background {
             GeometryReader { geometry in
+                #if !INFINITARY_IOS_SDK_27_0
                 if #available(iOS 27.1, *) {
                     let found = PhoneLayout.Room(
                         size: geometry.size,
@@ -282,6 +284,9 @@ extension View {
                 } else {
                     Color.clear.onChange(of: geometry.size, initial: true) { _, size in room.wrappedValue = .init(size: size) }
                 }
+                #else
+                Color.clear.onChange(of: geometry.size, initial: true) { _, size in room.wrappedValue = .init(size: size) }
+                #endif
             }.ignoresSafeArea(.keyboard)
         }
     }
@@ -298,14 +303,20 @@ struct PhoneOneRowBar: UIViewControllerRepresentable {
 
     final class Holder: UIViewController {
         var oneRow = true {
-            didSet { if oneRow != oldValue, #available(iOS 27.1, *) { setNeedsUpdateOfVerticalBarConfiguration() } }
+            didSet {
+                #if !INFINITARY_IOS_SDK_27_0
+                if oneRow != oldValue, #available(iOS 27.1, *) { setNeedsUpdateOfVerticalBarConfiguration() }
+                #endif
+            }
         }
+        #if !INFINITARY_IOS_SDK_27_0
         @available(iOS 27.1, *)
         override var preferredVerticalBarBehavior: UIVerticalBarBehavior { oneRow ? .disabled : .automatic }
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             if #available(iOS 27.1, *) { setNeedsUpdateOfVerticalBarConfiguration() }
         }
+        #endif
     }
 }
 

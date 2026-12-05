@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// Settings → Intelligence on the phone: every account the computer's Intelligence lists, in its order and its words,

@@ -80,7 +80,7 @@ export type ChromePageInput = {
   grants: AskGrants;
   /** Bring the page's own window forward, or put it back in the Dock. */
   restoreForCapture: boolean;
-  showWindow: (shown: boolean) => Promise<void>;
+  showWindow?: (shown: boolean) => Promise<void>;
   /** How the page goes: its whole browser for the first page, its tab for a second one. */
   close: () => void;
 };
@@ -607,7 +607,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     },
     revokeAsks: () => input.grants.revoke(),
     allowCopies: () => input.grants.holdWrites(),
-    showWindow: input.showWindow,
+    ...(input.showWindow ? { showWindow: input.showWindow } : {}),
     close: () => {
       if (closed) return;
       closed = true;

@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// The supernova fidget plays on the phone as on the Mac (the captain's ask: "one more fidget animation added to the
 /// pool for the first mate character that's somewhat like a supernova explosion", approved reaching through the crew):

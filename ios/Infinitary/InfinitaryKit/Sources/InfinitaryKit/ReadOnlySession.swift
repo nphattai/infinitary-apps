@@ -1,33 +1,6 @@
 import Foundation
 import Observation
 
-public struct ActivityLine: Decodable, Sendable {
-    public let kind: String
-    public let taskKey: String?
-    public let text: String
-    public let at: Double
-}
-
-extension ActivityLine {
-    private enum Keys: String, CodingKey { case kind, taskKey, text, at, said, saidHere }
-
-    /// Its words in the phone's language from the fact beside them (`PhoneWords.line`).
-    public init(from decoder: Decoder) throws {
-        let line = try decoder.container(keyedBy: Keys.self)
-        self.init(
-            kind: try line.decode(String.self, forKey: .kind), taskKey: try line.decodeIfPresent(String.self, forKey: .taskKey),
-            text: try PhoneWords.line(line, text: .text, said: .said, here: .saidHere, decoder: decoder),
-            at: try line.decode(Double.self, forKey: .at))
-    }
-}
-
-/// One card's arrival: a new card, or its author's answer to the captain's reply.
-public struct PhoneNotice: Equatable, Sendable {
-    public let cardID: String
-    public let title: String
-    public let reply: Bool
-}
-
 /// All product content is in memory. Only the joined computer's public routing facts persist.
 @MainActor @Observable public final class ReadOnlySession {
     /// The last authenticated route, separate from saved preference. Never a route merely attempted.
@@ -45,7 +18,7 @@ public struct PhoneNotice: Equatable, Sendable {
     /// Filter sheet for this computer, kept on the phone by its pin; `projectFocus` is the one that holds.
     public var savedProjectFocus: String? {
         didSet {
-            PhoneProjectFocus.save(savedProjectFocus, computer: mac.pin)
+            PhoneProjectFocus.save(savedProjectFocus, computer: preferenceKey)
             // A card pointed at stays on Home only until the focus changes (INF-2820 piece 3), so a return to the
             // earlier project holds it again.
             if savedProjectFocus != oldValue { letThrough = PhoneProjectFocus.LetThrough() }
@@ -287,8 +260,15 @@ public struct PhoneNotice: Equatable, Sendable {
     @ObservationIgnored private var homeHearsShown = false
     /// When this connection's hello went, until the phone has said how long its catch-up took to show.
     @ObservationIgnored private var helloSent: ContinuousClock.Instant?
-    /// None for the sample, which reaches no computer and so needs no key of this phone's.
+    /// None for the sample or Local Door, which reach no remote paired computer and so need no phone key.
     @ObservationIgnored private let phone: PhoneIdentity?
+    @ObservationIgnored let localDoorDirectory: URL?
+    @ObservationIgnored private var pendingLocalDoorRun: LocalDoorRun?
+    public private(set) var localDoorRun: LocalDoorRun?
+    @ObservationIgnored public var onLive: ((String, PhoneJSON) -> Void)?
+    @ObservationIgnored public var onPush: ((String, PhoneJSON, Bool) -> Void)?
+    var isLocalDoor: Bool { localDoorDirectory != nil }
+    private var preferenceKey: String { isLocalDoor ? "local-door" : mac.pin }
     /// The made-up computer the first screen offers (`PhoneSampleHome`): its connection is answered on this phone.
     @ObservationIgnored private let sampleHome: PhoneSampleHome?
     /// Whether this is the sample rather than a joined computer.
@@ -372,7 +352,7 @@ public struct PhoneNotice: Equatable, Sendable {
         }
     }
 
-    private func invoke(_ channel: String, changes: Bool, args: [Any], waits: Bool = true) async throws -> Data {
+    func invoke(_ channel: String, changes: Bool, args: [Any], waits: Bool = true) async throws -> Data {
         guard !Task.isCancelled, contact == "in-reach", let socket, !removed else { throw PhoneError.unavailable }
         if changes, let reason = changeRefusal, !(messagesWhileReading && Self.plainWords(channel, args)),
            !(homeUpdates && Self.homeUpdateAsk(channel, args)) {
@@ -908,10 +888,11 @@ public struct PhoneNotice: Equatable, Sendable {
         return ReadOnlySession(mac: home.mac, phone: nil, sampleHome: home)
     }
 
-    private init(mac: JoinedMac, phone: PhoneIdentity?, sampleHome: PhoneSampleHome?) {
-        self.mac = mac; self.phone = phone; self.sampleHome = sampleHome
-        ownThemes = PhoneOwnThemes.saved()[mac.pin] ?? []
-        savedProjectFocus = PhoneProjectFocus.saved(computer: mac.pin)
+    init(mac: JoinedMac, phone: PhoneIdentity?, sampleHome: PhoneSampleHome?, localDoorDirectory: URL? = nil) {
+        self.mac = mac; self.phone = phone; self.sampleHome = sampleHome; self.localDoorDirectory = localDoorDirectory
+        let key = localDoorDirectory != nil ? "local-door" : mac.pin
+        ownThemes = PhoneOwnThemes.saved()[key] ?? []
+        savedProjectFocus = PhoneProjectFocus.saved(computer: key)
         cardDrafts = PhoneCardDrafts(
             send: { [weak self] cardID, change in
                 guard let self else { throw PhoneError.unavailable }
@@ -1110,7 +1091,7 @@ public struct PhoneNotice: Equatable, Sendable {
         replacement?.transport?.close(); replacement = nil
         finishLeave(PhoneError.unavailable)
         failCalls(); notice = nil; access = "read"; firstmateBusy = false; firstmateObserved = false; firstmateFolding = false
-        socket?.cancel(with: .goingAway, reason: nil); socket = nil; serving = nil
+        socket?.cancel(with: .goingAway, reason: nil); socket = nil; serving = nil; pendingLocalDoorRun = nil
         transport?.close(); transport = nil
         // A deliberate close has nothing to be patient about: the words follow at once, so a reopen reads Reaching
         // until its dial is in reach rather than an In reach no connection backs.
@@ -1140,6 +1121,7 @@ public struct PhoneNotice: Equatable, Sendable {
     }
 
     public func leave() async throws {
+        guard !isLocalDoor else { stop(); return }
         guard contact == "in-reach", let socket, !leaving else { throw PhoneError.unavailable }
         leaving = true; leaveStarted = Date()
         defer { leaving = false; leaveStarted = nil }
@@ -1167,7 +1149,12 @@ public struct PhoneNotice: Equatable, Sendable {
         if let error { continuation?.resume(throwing: error) } else { continuation?.resume() }
     }
 
-    private func alive(_ current: Int) -> Bool { !Task.isCancelled && !removed && current == generation }
+    func alive(_ current: Int) -> Bool { !Task.isCancelled && !removed && current == generation }
+
+    func setLocalDoorDial(address: String, pin: String, run: LocalDoorRun?) {
+        mac = JoinedMac(addresses: [address], pin: pin, deviceID: LocalDoorContract.system, name: mac.name)
+        pendingLocalDoorRun = run
+    }
 
     /// Each round dials every saved and nearby address together, keeps the first whose WebSocket opens and greets
     /// only that one. "Out of reach" is said once a whole round failed; until then the words say it is reaching.
@@ -1199,33 +1186,9 @@ public struct PhoneNotice: Equatable, Sendable {
         }
     }
 
-    /// INF-2668: 2, 4, 8 s and so on between failed rounds, each up to a quarter longer at random, never past
-    /// `longestWait`. A reopen or a change of network still ends the wait at once.
-    static func wait(after attempt: Int, random: Double = Double.random(in: 1...1.25)) -> Duration {
-        let doubling = pow(2, Double(min(max(attempt, 1), 5)))
-        return .milliseconds(Int(min(longestWait, doubling * random) * 1000))
-    }
-
-    private struct Dialed: @unchecked Sendable { let address: String; let transport: PinnedTransport?; let socket: any PhoneSocket }
-    private enum Dial: Sendable { case opened(Dialed), failed(status: Int?), timedOut }
-    private struct Attempt: Sendable { let address: String; let transport: PinnedTransport; let delay: Duration }
-
-    private nonisolated static func open(_ attempt: Attempt) async -> Dial {
-        if attempt.delay > .zero { try? await Task.sleep(for: attempt.delay) }
-        if Task.isCancelled { attempt.transport.close(); return .failed(status: nil) }
-        guard let socket = try? attempt.transport.socket(at: attempt.address) else {
-            attempt.transport.close(); return .failed(status: nil)
-        }
-        do {
-            try await attempt.transport.opened()
-            return .opened(Dialed(address: attempt.address, transport: attempt.transport, socket: socket))
-        } catch {
-            return .failed(status: (socket.response as? HTTPURLResponse)?.statusCode)
-        }
-    }
-
     /// The private network dials first and the rest `privateLead` later; nothing else orders the addresses.
     private func dial(_ addresses: [String], generation current: Int) async -> Dialed? {
+        if let localDoorDirectory { return await dialLocalDoor(in: localDoorDirectory, generation: current) }
         guard let phone else { return nil }
         let lead = addresses.contains(where: PhoneAddresses.isPrivate) ? Self.privateLead : .zero
         let attempts = addresses.map { address in
@@ -1271,17 +1234,22 @@ public struct PhoneNotice: Equatable, Sendable {
         let (address, transport, socket) = (dialed.address, dialed.transport, dialed.socket)
         self.socket = socket; self.transport = transport; serving = address; cutting = nil
         var reached = false
-        var hello: [String: Any] = ["t": "hello", "protocolVersion": PhoneContract.version,
-            "as": "view", "viewFloor": PhoneContract.viewFloor, "system": "ios", "spellings": ["inf"],
-            "changes": [PhoneContract.frameParts, PhoneContract.cardAnnotations, PhoneGoogleWords.signInReturn, PhoneContract.secretsAsk, PhoneContract.secretsBring,
-                        PhoneContract.cardAnswerSkipped, PhoneContract.cardDrafts, PhoneContract.settingsCurrent,
-                        PhoneContract.choiceAttachments, PhoneContract.cardAnsweredByCrewmate, PhoneContract.catchUpShown,
-                        PhoneContract.removalNotice,
-                        PhoneContract.crewGrouping, PhoneContract.automationSeveralTimes, PhoneContract.sentPictures,
-                        PhoneContract.sentFiles, PhoneContract.planStepsInBody]]
-        if let epoch { hello["cursor"] = ["epoch": epoch, "seq": sequence] }
-        // Its own version, as Settings shows it, which the computer's Devices lists.
-        if let version = PhoneAppVersion.forHello(Bundle.main.infoDictionary) { hello["appVersion"] = version }
+        var hello: [String: Any]
+        if isLocalDoor {
+            hello = LocalDoorConfig.helloFrame(epoch: epoch, sequence: sequence)
+        } else {
+            hello = ["t": "hello", "protocolVersion": PhoneContract.version,
+                "as": "view", "viewFloor": PhoneContract.viewFloor, "system": "ios", "spellings": ["inf"],
+                "changes": [PhoneContract.frameParts, PhoneContract.cardAnnotations, PhoneGoogleWords.signInReturn, PhoneContract.secretsAsk, PhoneContract.secretsBring,
+                            PhoneContract.cardAnswerSkipped, PhoneContract.cardDrafts, PhoneContract.settingsCurrent,
+                            PhoneContract.choiceAttachments, PhoneContract.cardAnsweredByCrewmate, PhoneContract.catchUpShown,
+                            PhoneContract.removalNotice,
+                            PhoneContract.crewGrouping, PhoneContract.automationSeveralTimes, PhoneContract.sentPictures,
+                            PhoneContract.sentFiles, PhoneContract.planStepsInBody]]
+            if let epoch { hello["cursor"] = ["epoch": epoch, "seq": sequence] }
+            // Its own version, as Settings shows it, which the computer's Devices lists.
+            if let version = PhoneAppVersion.forHello(Bundle.main.infoDictionary) { hello["appVersion"] = version }
+        }
         let opened = ContinuousClock.now
         // INF-2668: the connection is cut for silence alone, never because an answer is slow. Quiet for `patience`
         // while nothing is awaited, or for `answerWait` while a greeting or read is out, it is cut and redialed.
@@ -1354,7 +1322,7 @@ public struct PhoneNotice: Equatable, Sendable {
                 transport?.close(); return reached
             }
             lastCut = cutting ?? .failed; cutting = nil
-            if socket.closeCode.rawValue == 4401 {
+            if socket.closeCode.rawValue == 4401 && !isLocalDoor {
                 removed = true; clearContent()
                 contact = "removed"; finishLeave(); onRemoved?()
             } else {
@@ -1384,14 +1352,19 @@ public struct PhoneNotice: Equatable, Sendable {
                   let seq = frame["seq"] as? Int, seq >= 0,
                   let catchUp = frame["catchUp"] as? String, ["replay", "reload"].contains(catchUp)
             else { throw PhoneError.invalidReply }
-            // A home a move left behind is never this phone's home again: it waits for the new one.
-            let homeNumber = PhoneHomeMove.number(inWelcome: frame)
-            guard PhoneHomeMove.accepts(welcome: homeNumber, known: mac.homeNumber) else { throw PhoneError.wrongMac }
-            // INF-4207 piece 9: a second first mate that says the same number after another takeover is refused too.
-            guard !PhoneTakeOver.secondHome(frame, mac: mac) else { throw PhoneError.wrongMac }
-            hear(); framed = .now
-            if let welcomed = PhoneTakeOver.welcomed(mac, frame: frame) { mac = welcomed; onMacChanged?(mac) }
-            if let kept = PhoneHomeMove.kept(mac, welcome: homeNumber) { mac = kept; onMacChanged?(mac) }
+            if !isLocalDoor {
+                // A home a move left behind is never this phone's home again: it waits for the new one.
+                let homeNumber = PhoneHomeMove.number(inWelcome: frame)
+                guard PhoneHomeMove.accepts(welcome: homeNumber, known: mac.homeNumber) else { throw PhoneError.wrongMac }
+                // INF-4207 piece 9: a second first mate that says the same number after another takeover is refused too.
+                guard !PhoneTakeOver.secondHome(frame, mac: mac) else { throw PhoneError.wrongMac }
+                hear(); framed = .now
+                if let welcomed = PhoneTakeOver.welcomed(mac, frame: frame) { mac = welcomed; onMacChanged?(mac) }
+                if let kept = PhoneHomeMove.kept(mac, welcome: homeNumber) { mac = kept; onMacChanged?(mac) }
+            } else {
+                hear(); framed = .now
+                localDoorRun = pendingLocalDoorRun
+            }
             if catchUp == "reload" { self.sequence = seq; primed = false; notified = [:]; awaited = []; caughtUp = false; owed = [] }
             access = frame["access"] as? String == "full" ? "full" : "read"
             homeVersion = frame["protocolVersion"] as? String
@@ -1405,7 +1378,7 @@ public struct PhoneNotice: Equatable, Sendable {
             if let name = frame["name"] as? String, !name.isEmpty {
                 mac.name = name; onMacChanged?(mac)
             }
-            if let alternatives = frame["addresses"] as? [String] {
+            if !isLocalDoor, let alternatives = frame["addresses"] as? [String] {
                 // Metadata belongs to this pinned, authenticated socket, never to discovery.
                 // Keep old fallbacks (and the working route); refresh never restarts the socket.
                 let refreshed = Array(PhoneAddresses.preferred(alternatives + mac.addresses).prefix(25))
@@ -1603,6 +1576,10 @@ public struct PhoneNotice: Equatable, Sendable {
                type != "task_event" || event["feed"] as? Bool == true {
                 try await refresh(PhoneContract.feed, on: socket)
             }
+            if let onPush, let channel = frame["channel"] as? String {
+                let value = (try? frame["payload"].map(PhoneJSON.read)) ?? .null
+                onPush(channel, value, replayed)
+            }
         case "result":
             guard let id = frame["id"] as? Int else { throw PhoneError.invalidReply }
             if let (_, continuation) = calls.removeValue(forKey: id) {
@@ -1642,16 +1619,22 @@ public struct PhoneNotice: Equatable, Sendable {
                let value = try? PhoneJSON.read(payload), let draft = PhoneCardDraft(value) {
                 cardDrafts.heard(draft)
             }
-            // The first mate moved: keep where the new home answers, then end this connection and dial there.
-            if frame["channel"] as? String == PhoneHomeMove.movedChannel,
-               let followed = PhoneHomeMove.followed(mac, payload: frame["payload"]) {
-                mac = followed; onMacChanged?(mac)
-                throw PhoneError.unavailable
+            if !isLocalDoor {
+                // The first mate moved: keep where the new home answers, then end this connection and dial there.
+                if frame["channel"] as? String == PhoneHomeMove.movedChannel,
+                   let followed = PhoneHomeMove.followed(mac, payload: frame["payload"]) {
+                    mac = followed; onMacChanged?(mac)
+                    throw PhoneError.unavailable
+                }
+                // INF-4207 piece 9: the computers that keep a copy, and the routes, as the home now lists them.
+                if frame["channel"] as? String == PhoneStandbyContract.routes,
+                   let routed = PhoneTakeOver.routed(mac, payload: frame["payload"]) {
+                    mac = routed; onMacChanged?(mac)
+                }
             }
-            // INF-4207 piece 9: the computers that keep a copy, and the routes, as the home now lists them.
-            if frame["channel"] as? String == PhoneStandbyContract.routes,
-               let routed = PhoneTakeOver.routed(mac, payload: frame["payload"]) {
-                mac = routed; onMacChanged?(mac)
+            if let onLive, let channel = frame["channel"] as? String {
+                let value = (try? frame["payload"].map(PhoneJSON.read)) ?? .null
+                onLive(channel, value)
             }
         case "unpaired":
             // INF-7084: this phone was removed. The computer waits for it to close the connection, since a close that
@@ -1707,6 +1690,7 @@ public struct PhoneNotice: Equatable, Sendable {
     private func reachRoute() {
         guard let address = serving else { return }
         if reachedAddress != address { reachedAddress = address }
+        guard !isLocalDoor else { return }
         let preferred = Array(PhoneAddresses.preferred(mac.addresses + [address]).prefix(25))
         if mac.addresses != preferred {
             mac.addresses = preferred
@@ -1763,15 +1747,3 @@ public struct PhoneNotice: Equatable, Sendable {
         try await socket.send(.string(text))
     }
 }
-
-/// The connection's socket: a WebSocket to the computer, or the sample's on this phone (`PhoneSampleHome`). Each
-/// member is the WebSocket's own, so the session reads both the same way.
-public protocol PhoneSocket: AnyObject, Sendable {
-    func send(_ message: URLSessionWebSocketTask.Message) async throws
-    func receive() async throws -> URLSessionWebSocketTask.Message
-    func sendPing(pongReceiveHandler: @escaping @Sendable (Error?) -> Void)
-    func cancel(with closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?)
-    var closeCode: URLSessionWebSocketTask.CloseCode { get }
-}
-
-extension URLSessionWebSocketTask: PhoneSocket {}

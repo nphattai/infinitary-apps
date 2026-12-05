@@ -41,6 +41,7 @@ export const BATCH_GENERATORS = [
   "scripts/generate-runbook-parts.ts",
   "scripts/generate-contract.ts",
   "scripts/generate-phone-contract.ts",
+  "scripts/generate-local-door-contract.ts",
   "scripts/generate-phone-theme.ts",
   "scripts/generate-phone-scene.ts",
   "scripts/generate-phone-cards.ts",

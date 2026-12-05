@@ -3,6 +3,7 @@ import WebKit
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// The shipped full-screen viewer, hosted with a timeline drawing as a card writes one out, zoomed in code.
 @MainActor final class CardDiagramZoomTests: XCTestCase {

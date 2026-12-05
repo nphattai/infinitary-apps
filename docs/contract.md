@@ -31,7 +31,7 @@ An older desktop draws such a card as a note whose one button closes it.
 | `protocolVersion` | `PROTOCOL_VERSION`, the version of everything below |
 | `versionRule` | The rule below, in words, with `majorsBehind` as a number a client can use |
 | `capabilities` | `HOME_CAPABILITIES`, the names a home serves beyond its channels |
-| `connection` | The port and path, the largest frame, the close codes, the client's and the home's frames, pairing's path, body limit, request, grant, refusal and statuses, and where a command, or a computer being updated, gets Infinitary (`fetchApp`: its path, request, refusal and statuses) |
+| `connection` | The port and path, the largest frame, the close codes, the client's and the home's frames, pairing's path, body limit, request, grant, refusal and statuses, where a command, or a computer being updated, gets Infinitary (`fetchApp`: its path, request, refusal and statuses), and the local door's folder, files, key header and command path (`localDoor`) |
 | `requests` | Every core channel by name: its `effect` (`read` or `change`), its `reach` (`views`, `home` or `work`), and the JSON Schema of its `request` (the argument list) and its `response` |
 | `pushes` | Every core push by name, with the JSON Schema of its `payload` |
 | `orders` | What a home asks a computer that runs work (`src/shared/work.ts`), from the version `since` names, and the seed order and a prepare that names a seed from `seedSince`: each order's `effect`, and the JSON Schema of its `request`, which the home sends and so is published open, and of the computer's answer |

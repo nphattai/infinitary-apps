@@ -1,5 +1,6 @@
 import Foundation
 import InfinitaryKit
+import InfinitaryUI
 import Network
 import Observation
 import UIKit
@@ -41,9 +42,8 @@ struct AddressJoin: Equatable {
     var pushes: PhonePushes? { didSet { keptPushes() } }
     /// INF-7417: the app's slot of the Home Screen widget's record.
     let glance = PhoneGlanceWriter()
-    /// The computer's row rules and words for those pages, built from its own code and carried in the app.
-    private static let settingsScript = Bundle.main.url(forResource: "SettingsWords.generated", withExtension: "js")
-        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    /// The computer's row rules and words for those pages, built from its own code and carried in the package.
+    private static let settingsScript = PhoneSettingsWords.bundledScript
     var proposal: JoinLink?
     var problem: String?
     var busy = false

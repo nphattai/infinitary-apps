@@ -81,7 +81,8 @@ It follows the phone door's pattern (`docs/devices.md`, "A phone that joins by i
   It answers no pairing and no download of the app: every plain request is 426 on `CONNECTION_PATH` and 404 elsewhere, except a POST on `COMMAND_PATH` (`/command`) carrying the same key, which goes to the captain's own command, `infinitary-axi`, while the app wires one (`docs/axi-commands.md`, "Infinitary from your terminal"); a wrong key there is 401 and an `Origin` 403.
 - **What a local client is.**
   Every local client shares one id, `local` (`LOCAL_CLIENT`), and any number may be connected at once with the same key.
-  It is no device: it is on no list, is never heard coming or going (`onViewDevice`), never says its system or version, is never told a version is waiting, and has nothing to `leave`.
+  It is no device: it is on no list, is never heard coming or going (`onViewDevice`), is never recorded on a device row (`noteSystem`, `runningVersions`), is never told a version is waiting, and has nothing to `leave`.
+  Its `hello` may still declare `system` (such as `macos`), `protocolVersion`, `spellings` and `changes`/`laterChanges` so the home delivers modern card, draft and streamed-event payloads.
   It is this computer's own build, so it changes things whatever contract either side says (`access: "full"`).
   It is a view, sent every push, and asks as the captain himself (`{ kind: "captain" }`, no `view`), the actor the window always had: every core request, what stays on the home (`reach: "home"`, a Secrets use's rehearsal included) too, but a computer's work, which is refused as asked only by a computer that runs work.
   Pages it would open open on the home (`docs/view.md`, "Pages it would open").

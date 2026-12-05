@@ -1,3 +1,4 @@
+import InfinitaryUI
 import UIKit
 import XCTest
 @testable import Infinitary

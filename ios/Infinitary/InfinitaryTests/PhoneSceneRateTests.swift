@@ -1,6 +1,7 @@
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// INF-3851, the captain's plan for a phone that grew hot with the app open ("can we investigate what's making my phone
 /// hot and how we can optimize?"): the scene keeps the screen's full rate as before ("keeping 120 fps at rest

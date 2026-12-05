@@ -5,7 +5,7 @@ import { FRAME_SANDBOX, frameCsp } from "../../../src/shared/plugins/containment
 import { buildFrameDocument, type FrameTheme } from "../../../src/shared/plugins/frameDocument";
 import { isSafeCardHref } from "../../../src/shared/linkify";
 import { taskKeysIn } from "../../../src/shared/taskKeys";
-import { cardBodyHtml, cardBodyMarkup, cardStylesheet, expandedStamp } from "../../../src/renderer/src/cards/prototypeSrcdoc";
+import { cardBodyHtml, cardBodyMarkup, cardStylesheet, expandedStamp, INSET_SPACER } from "../../../src/renderer/src/cards/prototypeSrcdoc";
 import { type CardNote, cardNoteSchema, cardNotesSchema } from "../../../src/shared/cardNotes";
 import { noteTarget, pickedNote } from "../../../src/shared/cardNoteTargets";
 import { cardNavigationParts, type NavigationPart } from "../../../src/shared/cardParts";
@@ -31,6 +31,9 @@ declare global {
       expanded(index: number, state: string): void; textScale(value: number): void; pressMoved(): void;
       fill(answers: unknown): boolean;
       reads(value: CardReads): void; push(channel: string, payload: unknown): void; resync(): void;
+      findRead(): Promise<{ seq: number; text: string }>;
+      findMark(seq: number, spans: [number, number][], current: number): Promise<{ top: number; height: number } | null>;
+      inset(width: number, height: number): void;
     };
   }
 }
@@ -53,6 +56,14 @@ type Input = {
   expanded?: { index: number; state: string };
   /** The device's Text Size as a factor of the Mac's sizes (docs/ios.md, "Text size"); 1 draws them as the Mac does. */
   textScale?: number;
+  /** Disable inner document scrolling when mounted inside a native outer scroller (default true when !expanded). */
+  nonScrolling?: boolean;
+  /** Chrome box held over the body's top right (e.g. desktop RiskChart). */
+  inset?: { width: number; height: number };
+  /** True when hosted in the native macOS desktop app so entry references open natively instead of reporting mac-only. */
+  desktop?: boolean;
+  /** Forward frame Escape presses back to native chrome (enabled automatically when `desktop` is true). */
+  escape?: boolean;
 } & CardReads;
 /**
  * INF-5531 piece 2: the live reads and views the open card's crewmate declared, which its body's own script may
@@ -67,7 +78,7 @@ type CardReads = { reads?: string[]; sql?: string[] };
 /** `clear` drops the words selected in the body, as a text note just queued from them leaves no selection behind. */
 type Annotation = { mode: boolean; queued: unknown[]; current?: unknown; clear?: boolean };
 /** Where a revealed note sits in the body, or why it cannot show. */
-type Revealed = { top: number; height: number } | "missing" | "unavailable";
+type Revealed = { top: number; height: number; index?: number; pictures?: unknown[] } | "missing" | "unavailable";
 /**
  * A step through the body's questions from the footer's stepper or a key (docs/keyboard.md, "Moving between a card's
  * questions"): `unpicked` goes to the next question with no answer, and `keyboard` moves focus to the question.
@@ -94,6 +105,8 @@ let pointing = false;
 let selectionAsked = false;
 const reveals = new Map<number, (revealed: Revealed) => void>();
 const questionings = new Map<number, (questioned: Questioned) => void>();
+const findReads = new Map<number, (result: { seq: number; text: string }) => void>();
+const findMarks = new Map<number, (box: { top: number; height: number } | null) => void>();
 const questioned = (message: { end?: boolean; top?: number; height?: number }): Questioned =>
   message.end === true ? "end" : message.top === undefined || message.height === undefined ? "none" : { top: message.top, height: message.height };
 /** The captain's own press in the body, as a picture's viewer asks: only then does a link, draft or key leave it. */
@@ -134,11 +147,12 @@ window.addEventListener("message", (event: MessageEvent) => {
     // A card that may still be answered plays its sound clips in the strip under its body, so the bridge draws their
     // Listen buttons there; a past card and a part's cover draw the caption alone (docs/card-authoring.md "Sound clips").
     // INF-7045: a card body's addresses written as words are links, as on the Mac.
-    send({ type: "keys", pictures: true, escape: false, expand: true, addresses: true, ...(input.readOnly || input.expanded ? {} : { sound: true }) });
+    send({ type: "keys", pictures: true, escape: Boolean(input.desktop || input.escape), expand: true, addresses: true, ...(input.readOnly || input.expanded ? {} : { sound: true }) });
     send({ type: "width", width: input.width });
     // A Text Size change while the body loaded reaches it before it draws.
     send({ type: "text-scale", scale });
     if (linked.length > 0) send({ type: "tasks", keys: linked });
+    if (input.inset && !input.expanded) send({ type: "inset", width: input.inset.width, height: input.inset.height });
     // INF-1562: a picture comes over the connection and waits while the computer is out of reach, so the body draws
     // and takes its height without it; WebKit's fonts.ready alone would wait for every picture.
     send({ type: "initialize", document: documentID, latePictures: true });
@@ -230,7 +244,12 @@ window.addEventListener("message", (event: MessageEvent) => {
       if (message.gesture === "open" && linked.includes(message.key)) void native({ type: "task", key: message.key }).catch(() => {});
       break;
     case "entry":
-      void native({ type: "mac-only" }).catch(() => {}); break;
+      if (input.desktop) void native({ type: "entry", id: message.id }).catch(() => {});
+      else void native({ type: "mac-only" }).catch(() => {});
+      break;
+    case "escape":
+      if (input.desktop || input.escape) void native({ type: "escape" }).catch(() => {});
+      break;
     case "annotate": {
       // A selection the captain has not asked to annotate yet only lit itself: the phone's Annotate in its menu asks.
       const asked = message.target.span ? message.focus === true && selectionAsked : pointing;
@@ -254,7 +273,27 @@ window.addEventListener("message", (event: MessageEvent) => {
       const done = reveals.get(message.seq);
       if (!done) break;
       reveals.delete(message.seq);
-      done(message.top === undefined || message.height === undefined ? "missing" : { top: message.top, height: message.height });
+      done(message.top === undefined || message.height === undefined
+        ? "missing"
+        : {
+            top: message.top,
+            height: message.height,
+            ...(message.index !== undefined && message.pictures ? { index: message.index, pictures: message.pictures } : {}),
+          });
+      break;
+    }
+    case "find-text": {
+      const done = findReads.get(message.seq);
+      if (!done) break;
+      findReads.delete(message.seq);
+      done({ seq: message.seq, text: message.text });
+      break;
+    }
+    case "found": {
+      const done = findMarks.get(message.mark);
+      if (!done) break;
+      findMarks.delete(message.mark);
+      done(message.top === undefined || message.height === undefined ? null : { top: message.top, height: message.height });
       break;
     }
   }
@@ -274,21 +313,27 @@ window.phoneCard = {
     declaration = declared(value);
     // The Mac's split: a settle card's fact strip stands beside its choices, and the body shows the rest.
     const split = value.card && takesTaskFacts(value.card) ? splitSettleFacts(value.body) : undefined;
-    const marks = (value.marks ?? []).map((mark) => (split && mark > split.at ? mark - split.facts.length : mark));
+    const hasInset = Boolean(value.inset && !value.expanded);
+    const inset = hasInset ? INSET_SPACER : "";
+    const marks = (value.marks ?? []).map((mark) => {
+      const adjusted = split && mark > split.at ? mark - split.facts.length : mark;
+      return adjusted + inset.length;
+    });
     linked = value.keys?.length ? taskKeysIn(value.body).filter((key) => value.keys!.includes(key)) : [];
     void native({ type: "mounted", facts: split?.facts ?? null, preview: isPlayableBody(value.body) }).catch(() => {});
     // INF-3296: the body carries the stamp the bridge's reveal asks for, as the Mac's revision navigation writes it,
     // after every part, so no part's offset moves. A plain-words body is drawn as the Mac draws it, its paragraphs parts.
     const shown = split?.body ?? value.body;
+    const shownHtml = cardBodyHtml(shown);
     // INF-3881: a cover's copy opens with its part's stamp before the body, so the part reads it as it starts.
     const cover = value.expanded ? expandedStamp(value.expanded.index, value.expanded.state) : "";
-    const drawn = `${cover}${cardBodyHtml(shown)}<i hidden data-inf-revision-offer="${OFFER}"></i>`;
-    const toRendered = (start: number) => (split && start > split.at ? start - split.facts.length : start);
+    const drawn = `${cover}${inset}${shownHtml}<i hidden data-inf-revision-offer="${OFFER}"></i>`;
+    const toRendered = (start: number) => (split && start > split.at ? start - split.facts.length : start) + inset.length;
     notes = { parts: cardNavigationParts(drawn), source: cardBodyHtml(value.body), toRendered, queued: [] };
     pointing = false;
     selectionAsked = false;
     // DOMParser is inert. Hash the script text the browser actually parses, never an event attribute.
-    const body = cardBodyMarkup(drawn, cardBodyHtml(shown) === shown && !cover ? marks : []).html;
+    const body = cardBodyMarkup(drawn, shownHtml === shown && !cover ? marks : []).html;
     const parsed = new DOMParser().parseFromString(body, "text/html");
     const scripts = Array.from(parsed.querySelectorAll("script:not([src])"), (script) => script.textContent ?? "");
     const hashes = await native({ type: "hash", scripts }) as string[];
@@ -298,12 +343,21 @@ window.phoneCard = {
     frame.title = "Card body";
     frame.setAttribute("sandbox", FRAME_SANDBOX);
     frame.style.cssText = value.expanded ? "display:block;width:100%;height:100%;border:0" : "display:block;width:100%;height:48px;border:0";
-    if (value.expanded) window.document.documentElement.style.height = window.document.body.style.height = "100%";
-    // INF-6865: a face's frame grows to its body, so the card's own scroller is the only one. WebKit can keep a frame's
-    // inner scroller measured at a stale height after a revision in place (folded sections with marked parts, read at
-    // the card's end); that scroller then takes the swipe, slides the words up inside the frame and leaves the choices
-    // out of reach. The frame never scrolled sideways either: a line wider than the card is clipped, as on the Mac.
-    else frame.setAttribute("scrolling", "no");
+    if (value.expanded) {
+      window.document.documentElement.style.height = window.document.body.style.height = "100%";
+    } else {
+      // INF-6865: a face's frame grows to its body, so the card's own scroller is the only one. WebKit can keep a frame's
+      // inner scroller measured at a stale height after a revision in place (folded sections with marked parts, read at
+      // the card's end); that scroller then takes the swipe, slides the words up inside the frame and leaves the choices
+      // out of reach. The frame never scrolled sideways either: a line wider than the card is clipped, as on the Mac.
+      frame.setAttribute("scrolling", "no");
+      if (value.nonScrolling !== false) {
+        window.document.documentElement.style.overflow = "hidden";
+        window.document.body.style.overflow = "hidden";
+        window.document.documentElement.style.overscrollBehavior = "none";
+        frame.style.overflow = "hidden";
+      }
+    }
     // INF-1263 / INF-1651: native code keeps the web view out of reach and out of accessibility until it holds the
     // drawn body's height. Hiding the frame here would stick on iOS 27.0, which never exposes the body again.
     frame.srcdoc = document;
@@ -390,7 +444,36 @@ window.phoneCard = {
     return new Promise((resolve) => {
       const timer = setTimeout(() => { reveals.delete(seq); resolve("unavailable"); }, 3000);
       reveals.set(seq, (revealed) => { clearTimeout(timer); resolve(revealed); });
-      send({ type: "reveal", document: documentID, seq, offerId: OFFER, start: target.start, ...(target.span ? { span: target.span } : {}) });
+      send({
+        type: "reveal",
+        document: documentID,
+        seq,
+        offerId: OFFER,
+        start: target.start,
+        ...(target.span ? { span: target.span } : {}),
+        ...(note.data.place ? { picture: note.data.place.picture ?? 0 } : {}),
+      });
     });
+  },
+  findRead() {
+    if (!documentID) return Promise.resolve({ seq: 0, text: "" });
+    const seq = ++next;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { findReads.delete(seq); resolve({ seq: 0, text: "" }); }, 3000);
+      findReads.set(seq, (result) => { clearTimeout(timer); resolve(result); });
+      send({ type: "find-read", document: documentID, seq });
+    });
+  },
+  findMark(seq, spans, current) {
+    if (!documentID) return Promise.resolve(null);
+    const mark = ++next;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { findMarks.delete(mark); resolve(null); }, 3000);
+      findMarks.set(mark, (box) => { clearTimeout(timer); resolve(box); });
+      send({ type: "find-mark", document: documentID, seq, mark, spans, current });
+    });
+  },
+  inset(width, height) {
+    if (documentID && !input.expanded) send({ type: "inset", width, height });
   },
 };

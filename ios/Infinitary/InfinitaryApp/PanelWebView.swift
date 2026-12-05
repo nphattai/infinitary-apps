@@ -1,5 +1,6 @@
 import CryptoKit
 import InfinitaryKit
+import InfinitaryUI
 import Observation
 import SwiftUI
 @preconcurrency import WebKit
@@ -474,15 +475,6 @@ final class PanelPageView: WKWebView {
         guard now != typing else { return }
         typing = now
         onTyping?(now)
-    }
-}
-
-extension UIView {
-    /// The view in this one's subtree that holds the keyboard's focus, if any.
-    func phoneFirstResponder() -> UIView? {
-        if isFirstResponder { return self }
-        for child in subviews { if let found = child.phoneFirstResponder() { return found } }
-        return nil
     }
 }
 

@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// A button in a panel's status mark, as the desktop's details offer it.

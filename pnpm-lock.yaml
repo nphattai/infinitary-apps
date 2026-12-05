@@ -87,6 +87,9 @@ importers:
       onnxruntime-node:
         specifier: 1.24.3
         version: 1.24.3
+      playwright-core:
+        specifier: 1.62.1
+        version: 1.62.1(patch_hash=2252106b9b117dc5e5a0d17434aa02ed27eb357655144aede37ddac09e1e19cc)
       qrcode-generator:
         specifier: 2.0.4
         version: 2.0.4

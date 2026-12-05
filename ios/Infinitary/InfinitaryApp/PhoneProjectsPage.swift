@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// Settings → Projects on the phone: each project, with how it differs from a new one in the computer's row words.

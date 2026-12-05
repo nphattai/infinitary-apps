@@ -12,7 +12,8 @@ import { staleGeneratedFile } from "./github-errors.ts";
  * card bundle does, so parallel changes to the code it carries merge line by
  * line.
  */
-export const PHONE_SETTINGS_SCRIPT = "ios/Infinitary/InfinitaryApp/SettingsWords.generated.js";
+export const PHONE_SETTINGS_SCRIPT =
+  "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/Resources/SettingsWords.generated.js";
 const ENTRY = "ios/Infinitary/SettingsRuntime/settingsWords.ts";
 
 export async function phoneSettingsScript(): Promise<string> {

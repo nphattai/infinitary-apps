@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// Settings → Automation on the phone: each rule with its state, schedule and next run in the computer's words, and

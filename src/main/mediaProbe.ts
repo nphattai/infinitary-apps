@@ -10,6 +10,16 @@ import { APP_FRAME_SCHEME } from "@shared/csp";
 import { BrowserWindow, session as electronSession, type Session } from "electron";
 import { mediaResponse } from "./frames/mediaResponse";
 import {
+  PROBE_HOST,
+  PROBE_SCRIPT,
+  type ProbeFile,
+  type ProbePage,
+  RECORDING_PAGE,
+  SOUND_PAGE,
+  SOUND_PROBE_SCRIPT,
+  TYPEFACE_PAGE,
+} from "./mediaProbeScripts";
+import {
   sanitizerReasons,
   TYPEFACE_WINDOW_MS,
   TYPEFACES_UNANSWERED,
@@ -46,7 +56,7 @@ import {
  */
 
 const PARTITION = "fm-media-probe";
-const HOST = "probe";
+const HOST = PROBE_HOST;
 
 /** The probe's windows, which are never the app's (`appWindows`). */
 const probeWindows = new WeakSet<BrowserWindow>();
@@ -54,25 +64,6 @@ const probeWindows = new WeakSet<BrowserWindow>();
 export function isMediaProbeWindow(win: BrowserWindow): boolean {
   return probeWindows.has(win);
 }
-
-type ProbePage = { html: string; csp: string };
-
-const RECORDING_PAGE: ProbePage = {
-  html: "<!doctype html><meta charset=utf-8><video muted playsinline></video>",
-  csp: `default-src 'none'; media-src ${APP_FRAME_SCHEME}://${HOST}`,
-};
-
-const SOUND_PAGE: ProbePage = {
-  html: "<!doctype html><meta charset=utf-8><audio muted></audio>",
-  csp: `default-src 'none'; media-src ${APP_FRAME_SCHEME}://${HOST}`,
-};
-
-const TYPEFACE_PAGE: ProbePage = {
-  html: "<!doctype html><meta charset=utf-8><p>Aa</p>",
-  csp: `default-src 'none'; font-src ${APP_FRAME_SCHEME}://${HOST}`,
-};
-
-type ProbeFile = { bytes: Buffer; contentType: string };
 
 /**
  * The files the session answers now, each at its one-time name by its
@@ -120,99 +111,6 @@ function probeSession(): Session {
   prepared = ses;
   return ses;
 }
-
-/**
- * Runs in the probe's page: loads the recording, then seeks to its start,
- * middle and end and draws each picture, so a picture that does not decode
- * is a refusal rather than a blank frame the captain would meet.
- */
-const PROBE_SCRIPT = `(async () => {
-  const video = document.querySelector("video");
-  const fail = (reason) => ({ ok: false, reason });
-  const settle = (ok, start) => new Promise((resolve) => {
-    const done = (value) => {
-      video.removeEventListener(ok, yes);
-      video.removeEventListener("error", no);
-      resolve(value);
-    };
-    const yes = () => done(true);
-    const no = () => done(false);
-    video.addEventListener(ok, yes);
-    video.addEventListener("error", no);
-    start();
-  });
-  const why = () => {
-    const error = video.error;
-    if (!error) return "the player stopped";
-    return ["", "loading was stopped", "the file could not be read", "a picture could not be decoded", "this player cannot play its format"][error.code] || "the player failed";
-  };
-  if (!(await settle("loadeddata", () => { video.src = "RECORDING"; }))) return fail(why());
-  const duration = video.duration;
-  if (!Number.isFinite(duration) || duration <= 0) return fail("the player read no length from it");
-  const canvas = document.createElement("canvas");
-  canvas.width = 8;
-  canvas.height = 8;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  for (const at of [0, duration / 2, Math.max(0, duration - 0.05)]) {
-    const seeked = await settle("seeked", () => { video.currentTime = at; });
-    const where = at.toFixed(1) + " seconds";
-    if (!seeked || video.readyState < 2) return fail("no picture decoded at " + where);
-    // A decoded picture is opaque; where none decoded, nothing is drawn.
-    // The player can say it holds the picture a moment before its decoder
-    // has handed it over to be drawn - a seek to where it already stands is
-    // answered at once - so while it still says so, an empty drawing is
-    // drawn again; the deadline ends a wait for a picture that never comes.
-    for (;;) {
-      context.clearRect(0, 0, 8, 8);
-      try {
-        context.drawImage(video, 0, 0, 8, 8);
-      } catch {
-        return fail("no picture could be drawn at " + where);
-      }
-      if (context.getImageData(4, 4, 1, 1).data[3] !== 0) break;
-      if (video.error || video.readyState < 2) return fail("no picture decoded at " + where);
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-  }
-  if (typeof video.webkitDecodedFrameCount === "number" && video.webkitDecodedFrameCount < 1) {
-    return fail("no picture decoded");
-  }
-  return { ok: true, width: video.videoWidth, height: video.videoHeight, durationMs: Math.round(duration * 1000) };
-})()`;
-
-/**
- * Runs in the probe's page for a sound clip: loads it, then seeks to its
- * start, middle and end, where the player must hold sound ready to play.
- */
-const SOUND_PROBE_SCRIPT = `(async () => {
-  const audio = document.querySelector("audio");
-  const fail = (reason) => ({ ok: false, reason });
-  const settle = (ok, start) => new Promise((resolve) => {
-    const done = (value) => {
-      audio.removeEventListener(ok, yes);
-      audio.removeEventListener("error", no);
-      resolve(value);
-    };
-    const yes = () => done(true);
-    const no = () => done(false);
-    audio.addEventListener(ok, yes);
-    audio.addEventListener("error", no);
-    start();
-  });
-  const why = () => {
-    const error = audio.error;
-    if (!error) return "the player stopped";
-    return ["", "loading was stopped", "the file could not be read", "its sound could not be decoded", "this player cannot play its format"][error.code] || "the player failed";
-  };
-  if (!(await settle("loadeddata", () => { audio.src = "RECORDING"; }))) return fail(why());
-  const duration = audio.duration;
-  if (!Number.isFinite(duration) || duration <= 0) return fail("the player read no length from it");
-  for (const at of [0, duration / 2, Math.max(0, duration - 0.05)]) {
-    const seeked = await settle("seeked", () => { audio.currentTime = at; });
-    if (!seeked || audio.readyState < 2) return fail("no sound decoded at " + at.toFixed(1) + " seconds");
-  }
-  return { ok: true, width: 0, height: 0, durationMs: Math.round(duration * 1000) };
-})()`;
 
 type Failed = { ok: false; reason: string };
 

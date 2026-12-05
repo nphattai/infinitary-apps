@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// INF-1066: real published board/pairing readings own the scene, not names or invented activity.
 /// The disposable home seeds through TaskService and its routing/pairing owners; no accounts or real computers.

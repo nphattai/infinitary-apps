@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 @main struct InfinitaryApp: App {
@@ -59,10 +60,6 @@ import SwiftUI
             PhoneFilterCommands()
         }
     }
-}
-
-@MainActor func dismissPhoneKeyboard() {
-    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
 
 struct PhoneView: View {
@@ -225,6 +222,7 @@ struct PhoneView: View {
             }
 
         }
+        .environment(\.phoneOneRowBarApply, PhoneOneRowBarApplier { AnyView($0.phoneOneRowBar()) })
     }
 
     /// Opens the way in picked under Add another computer, once Settings has gone.

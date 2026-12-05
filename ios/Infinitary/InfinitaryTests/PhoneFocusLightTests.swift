@@ -1,5 +1,6 @@
 import XCTest
 @testable import Infinitary
+import InfinitaryUI
 
 /// INF-6951, the captain's approved plan: while a crewmate's summary is open the phone's scene lights that crewmate's
 /// project on every computer with the desktop's own light. The readings are the desktop's focusLight.ts for one board of

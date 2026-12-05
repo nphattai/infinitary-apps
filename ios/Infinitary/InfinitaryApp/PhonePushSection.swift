@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 
 /// INF-4794: Notifications under Devices, saying whether this phone gets a notification for each card while

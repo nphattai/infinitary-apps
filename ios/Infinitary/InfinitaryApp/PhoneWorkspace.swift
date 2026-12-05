@@ -1,4 +1,5 @@
 import InfinitaryKit
+import InfinitaryUI
 import SwiftUI
 import Observation
 
@@ -9,87 +10,6 @@ extension EnvironmentValues {
     @Entry var phoneOpenComputer: @MainActor () -> Void = {}
     /// Leaves the sample for the first screen, which the same window supplies; with none, nothing happens.
     @Entry var phoneLeaveSample: @MainActor () -> Void = {}
-}
-
-/// Only the entry actually on screen points a message at its card or task.
-@MainActor @Observable final class PhoneMessageContext {
-    enum Card: Equatable { case current(String), past(String) }
-    var card: Card?
-    var cardsVisible = true
-    var taskID: String?
-    /// INF-1517: a card a Tasks row brought back, shown on Home once the computer's stack holds it again.
-    var restoring: String?
-    /// INF-1524: a task key pressed on a card, for Tasks to open its record.
-    var openTask: String?
-    /// INF-2935: a closed card a task record's Cards row read again, for Home to show as a past card.
-    var pastCard: String?
-    /// INF-3830 piece 3: a task a panel pointed at from the captain's own tap, for Tasks to open as a row's tap opens
-    /// it, or straight to its record.
-    struct PointTask: Equatable { let id: String; let record: Bool }
-    var pointTask: PointTask?
-    /// INF-3830 piece 3: a card Home brings forward, the computer's or one of a panel's own (`PhonePanelsModel`).
-    var showOnHome: String?
-    /// INF-1208's direction C: Tasks shows a record in the panel's place, so the sidebar's picker makes way for its back.
-    var recordInPlace = false
-    /// The captain's Maximize card: a side panel shares the window with Home, so the shown card offers its size control.
-    var cardSizeOffered = false
-    /// Home shows a card, the computer's or a panel's own, which a maximized card needs; with none the split shows.
-    var cardShown = false
-    var cardWidth: String?
-    var cardFirst = false
-    var replyTucked = false
-    /// INF-1524: a card's draft button, or a panel's `point.draft`, for the message box to take its words, unsent.
-    var draft: String?
-    /// A panel's `point.openSettings`, for Settings to open there.
-    var openSettings: PhoneSettingsPlace?
-    /// INF-2568: the software keyboard is up, and a card's reply field, or a text box in its body (INF-3427), holds its
-    /// focus; a phone on its side then has no room for the pager (`PhoneCards`).
-    var keyboardUp = false
-    var replyFocused = false
-    /// INF-1208's direction C: the message box holds the keyboard's focus.
-    var composerFocused = false
-    /// INF-7417: the widget's message box asked for the message box, ready to type.
-    var focusComposer = false
-    /// INF-1208's direction C: a panel's own text field holds the keyboard's focus on a foldable's pages.
-    var panelFieldFocused = false
-    /// INF-1208's direction C: a text box in a panel's own card on Home holds the keyboard's focus, which places a
-    /// foldable's pages as the message box does.
-    var panelCardTyping = false
-    /// The shown card's bring rows take Tab, the arrows, Space and Return (`PhoneCardBring.swift`), so the open Duo's
-    /// panel button steps aside for them.
-    var bringRowsTakeKeys = false
-    /// INF-3468, the captain: "hide pager and everything below the card (the main chat input etc) to make more space.
-    /// they come back when the keyboard gets collapsed". On every device, upright or on its side, while a text box in the
-    /// shown card holds the keyboard, the pager and the message box with its last turn step aside for the card, a
-    /// computer's card or a panel's own card (INF-4350).
-    var composerAside: Bool { keyboardUp && (replyFocused || panelCardTyping) }
-    /// The captain's Approve and build on comfortable Apple Pencil input: where the Pencil's move rule puts the message
-    /// box (`PhonePencilPlacement`), and when a touch last came down and whether it was the Pencil, so a field's focus
-    /// knows what gave it. Held only while Infinitary runs.
-    var pencil = PhonePencilPlacement()
-    var lastTouch: (pencil: Bool, at: Date)?
-    /// The message box stands at the top with a Pencil in hand, so it and a card's reply field keep four lines of room.
-    var pencilRoom = false
-    /// Whether the touch that just gave a field focus was the Pencil's: one down under a second ago. A hardware key or a
-    /// trackpad gives focus with no Pencil touch.
-    var focusFromPencil: Bool {
-        guard let lastTouch else { return false }
-        return lastTouch.pencil && Date().timeIntervalSince(lastTouch.at) < 1
-    }
-    /// INF-2820 piece 2: the project the phone is focused on, which every message and card reply says to the first
-    /// mate as a window's focus does; nil at All projects, which says nothing.
-    var projectFocus: String?
-    var fields: [String: String] {
-        var fields: [String: String] = projectFocus.map { ["focusedProjectId": $0] } ?? [:]
-        if let taskID { fields["taskId"] = taskID; return fields }
-        guard cardsVisible else { return fields }
-        switch card {
-        case .current(let id): fields["visibleCardId"] = id
-        case .past(let id): fields["pastCardId"] = id
-        case nil: break
-        }
-        return fields
-    }
 }
 
 /// INF-1062, the captain's one-row bar: the places the strip in the top bar switches between, in its order.
@@ -334,6 +254,18 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         }
         .environment(messageContext)
         .environment(panels)
+        .environment(\.phoneCardLabels, PhoneCardLabels(chat: PhoneCardWords.chat, filesFirst: PhoneCardWords.filesFirst))
+        .environment(\.phoneCardLogView, PhoneCardLogViewBuilder { presentation, session in
+            AnyView(CardLogView(presentation: presentation, session: session))
+        })
+        .environment(\.phoneOneRowBarApply, PhoneOneRowBarApplier { AnyView($0.phoneOneRowBar()) })
+        .environment(\.phoneCardMenuHooks, PhoneCardMenuHooks(
+            built: { PhoneMenuTapProbe.shared?.menuBuilt() },
+            picked: { PhoneMenuTapProbe.shared?.picked() }
+        ))
+        .environment(\.phoneHideKeyboardBefore, PhoneHideKeyboardModifier { view, shows, diameter, height in
+            AnyView(view.hidesKeyboardBefore(shows, diameter: diameter, height: height))
+        })
         // The first reading is the layout the workspace opens in, so the bar starts there.
         .onChange(of: paged, initial: true) { old, paged in if old == paged { wideBar = paged } else { settle(paged) } }
         .onChange(of: shown == .home, initial: true) { _, visible in messageContext.cardsVisible = visible }
@@ -466,7 +398,28 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
     /// iPad the sidebar stands beside both. One place in the tree for either layout keeps one draft (INF-209).
     /// INF-3462: the crew scene is Home's bottom layer, drawn across the window, with all of this over it.
     private var home: some View {
-        PhoneCards(session: session, sharedFoot: sharedFoot) { stage, pager in
+        PhoneCards(
+            session: session,
+            sharedFoot: sharedFoot,
+            panelCards: panels.stackCards,
+            panelUnread: panels.cards.unread,
+            onShownPanelCard: { panels.shownCard = $0 },
+            panelPane: { entryID, shown, visible, row in
+                AnyView(PhonePanelCardPane(entryID: entryID, model: panels, shown: shown, visible: visible, row: row))
+            },
+            taskRecord: { task, leave in
+                AnyView(
+                    NavigationStack {
+                        PhoneTaskRecord(session: session, initial: task, leave: leave)
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    PhoneRecordLeaveButton(record: Binding(get: { task }, set: { if $0 == nil { leave() } }))
+                                }
+                            }
+                    }.font(PhoneFont.body).tint(PhoneTheme.accent)
+                )
+            }
+        ) { stage, pager in
             homePages(stage: stage, pager: pager)
         }
     }

@@ -232,7 +232,7 @@ export function generatedReach(
 // words only from a saved fact, by its name at run time, reaches no part here; the release check runs every part.
 const PHONE_STRINGS = /^ios\/Infinitary\/InfinitaryKit\/Sources\/InfinitaryKit\/Resources\/[\w-]+\.lproj\/Localizable\.strings(dict)?$/;
 // The hosts scripts/generate-phone-cards.ts bundles.
-const PHONE_HOSTS = /^ios\/Infinitary\/InfinitaryApp\/CardAssets\/\w+Host\.generated\.js$/;
+const PHONE_HOSTS = /^ios\/Infinitary\/(?:InfinitaryApp\/CardAssets|InfinitaryKit\/Sources\/InfinitaryUI\/Resources)\/\w+Host\.generated\.js$/;
 export const phoneWordsFile = (path: string) =>
   path === PHONE_MESSAGES_PATH || PHONE_STRINGS.test(path) || PHONE_HOSTS.test(path);
 
