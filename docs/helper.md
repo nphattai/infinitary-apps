@@ -638,6 +638,7 @@ Its `computers` array contains the home (`computerId: null`) and each paired wor
 Control-only devices are absent; an unreachable or older work computer stays present with an explicit unknown reason.
 A fresh reading carries receiver-owned `ageMs`, the one memory-used figure when the reading has one, CPU idle fraction and logical CPU count, and the OS's separate memory observations.
 A panel is handed installed memory, that figure and Mac pressure, not the raw counts (`docs/personal-panels.md`).
+A Mac sample can also carry available and total startup Data volume bytes, read independently of CPU and memory; an older computer or failed volume read omits them.
 A failed refresh retains its refusal in memory, so a cached reader sees the same unknown reason as the reader that requested it.
 An expired refusal or observation reads stale; no raw history is kept.
 

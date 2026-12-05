@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "startup-data-panel-read",
+      "reason": "The resource read gains storage data for panel authors; no existing panel changes."
+    }
+  ]
+}

@@ -12021,6 +12021,25 @@
                                 "volumes"
                               ]
                             },
+                            "startupData": {
+                              "type": "object",
+                              "properties": {
+                                "availableBytes": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "totalBytes": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "availableBytes",
+                                "totalBytes"
+                              ]
+                            },
                             "fseventsd": {
                               "type": "object",
                               "properties": {
@@ -68353,6 +68372,25 @@
                                   "required": [
                                     "incomplete",
                                     "volumes"
+                                  ]
+                                },
+                                "startupData": {
+                                  "type": "object",
+                                  "properties": {
+                                    "availableBytes": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "totalBytes": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "availableBytes",
+                                    "totalBytes"
                                   ]
                                 },
                                 "fseventsd": {
@@ -136378,6 +136416,25 @@
                                 "volumes"
                               ]
                             },
+                            "startupData": {
+                              "type": "object",
+                              "properties": {
+                                "availableBytes": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "totalBytes": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "availableBytes",
+                                "totalBytes"
+                              ]
+                            },
                             "fseventsd": {
                               "type": "object",
                               "properties": {
@@ -154396,6 +154453,25 @@
                   "required": [
                     "incomplete",
                     "volumes"
+                  ]
+                },
+                "startupData": {
+                  "type": "object",
+                  "properties": {
+                    "availableBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "totalBytes": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "availableBytes",
+                    "totalBytes"
                   ]
                 },
                 "fseventsd": {

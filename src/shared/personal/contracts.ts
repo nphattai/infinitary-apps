@@ -110,6 +110,8 @@ export type PanelComputerResourceReading =
         sequence: number;
         sampleMs: number;
         cpu: { logicalCpus: number; idleFraction: number };
+        /** Startup Data volume bytes. Absent when the computer cannot report them. */
+        startupData?: { availableBytes: number; totalBytes: number };
         memory: {
           totalBytes: number;
           /** Absent when this reading did not carry a Mac pressure level. */

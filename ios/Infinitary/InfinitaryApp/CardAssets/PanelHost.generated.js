@@ -165550,6 +165550,7 @@ ${FRAME_KEYBOARD_SCRIPT}
     epoch: string().uuid(),
     sequence: number().int().positive().max(Number.MAX_SAFE_INTEGER)
   };
+  const startupDataSchema = object({ availableBytes: bytes, totalBytes: bytes.positive() }).refine(({ availableBytes, totalBytes }) => availableBytes <= totalBytes);
   const sampledResourceObservationSchema = object({
     ...stamp,
     status: literal("sampled"),
@@ -165563,6 +165564,8 @@ ${FRAME_KEYBOARD_SCRIPT}
     /** Absent on older computers. Task process identifiers do not cross the connection. */
     processes: processResourcesSchema.optional(),
     disk: diskResourcesSchema.optional(),
+    /** Startup Data volume space; unavailable on older computers or after a failed read. */
+    startupData: startupDataSchema.optional().catch(void 0),
     /** macOS system daemon only; absent elsewhere or when its reading is unavailable. */
     fseventsd: fseventsdReadingSchema.optional()
   });
@@ -165662,6 +165665,7 @@ ${FRAME_KEYBOARD_SCRIPT}
           logicalCpus: reading.observation.cpu.logicalCpus,
           idleFraction: reading.observation.cpu.idleFraction
         },
+        ...reading.observation.startupData ? { startupData: reading.observation.startupData } : {},
         memory: {
           totalBytes: reading.observation.memory.totalBytes,
           ...memoryPressure === void 0 ? {} : { memoryPressure }

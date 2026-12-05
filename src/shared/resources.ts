@@ -104,6 +104,10 @@ const stamp = {
   epoch: z.string().uuid(),
   sequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 };
+const startupDataSchema = z
+  .object({ availableBytes: bytes, totalBytes: bytes.positive() })
+  .refine(({ availableBytes, totalBytes }) => availableBytes <= totalBytes);
+
 const sampledResourceObservationSchema = z.object({
   ...stamp,
   status: z.literal("sampled"),
@@ -117,6 +121,8 @@ const sampledResourceObservationSchema = z.object({
   /** Absent on older computers. Task process identifiers do not cross the connection. */
   processes: processResourcesSchema.optional(),
   disk: diskResourcesSchema.optional(),
+  /** Startup Data volume space; unavailable on older computers or after a failed read. */
+  startupData: startupDataSchema.optional().catch(undefined),
   /** macOS system daemon only; absent elsewhere or when its reading is unavailable. */
   fseventsd: fseventsdReadingSchema.optional(),
 });
@@ -272,6 +278,7 @@ function panelReading(reading: ComputerResourceReading): PanelComputerResourceRe
         logicalCpus: reading.observation.cpu.logicalCpus,
         idleFraction: reading.observation.cpu.idleFraction,
       },
+      ...(reading.observation.startupData ? { startupData: reading.observation.startupData } : {}),
       memory: {
         totalBytes: reading.observation.memory.totalBytes,
         ...(memoryPressure === undefined ? {} : { memoryPressure }),

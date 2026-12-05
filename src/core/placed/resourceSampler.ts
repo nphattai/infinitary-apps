@@ -52,6 +52,7 @@ export class ResourceSampler {
   private sequence = 0;
   private readonly attribution = new ProcessAttribution();
   private readonly disk: DiskWatch | undefined;
+  private readonly startupData = new DiskVolumeReader();
   private readonly brake?: DiskBrake;
   private pending: Promise<ResourceObservation> | undefined;
   private lastProcesses: ProcessReading[] | null = null;
@@ -238,6 +239,13 @@ export class ResourceSampler {
     try {
       const diskTasks = this.diskTasks();
       void this.refreshDisk(diskTasks);
+      const startupData =
+        hostPlatform() === "darwin"
+          ? this.startupData.readFresh({
+              path: "/System/Volumes/Data",
+              location: { kind: "app-data" },
+            })
+          : Promise.resolve(undefined);
       this.readDaemon();
       const readCpus = this.options.cpus ?? cpus;
       const now = this.options.now ?? (() => performance.now());
@@ -319,6 +327,7 @@ export class ResourceSampler {
         total += cpuTotal;
         idle += after.idle - before.idle;
       }
+      const startupVolume = await startupData;
       const fseventsd =
         this.daemonWatched && this.daemon && performance.now() - this.daemon.at < 90_000
           ? this.daemon.reading
@@ -331,6 +340,14 @@ export class ResourceSampler {
         cpu: { logicalCpus: last.length, idleFraction: idle / total },
         memory,
         ...(disk ? { disk } : {}),
+        ...(startupVolume
+          ? {
+              startupData: {
+                availableBytes: startupVolume.freeBytes,
+                totalBytes: startupVolume.totalBytes,
+              },
+            }
+          : {}),
         ...(readProcess ? { processes } : {}),
         ...(fseventsd ? { fseventsd } : {}),
       };

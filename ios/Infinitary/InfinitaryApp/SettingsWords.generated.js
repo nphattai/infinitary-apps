@@ -18126,6 +18126,7 @@ ${events}` : prompt;
     epoch: string().uuid(),
     sequence: number().int().positive().max(Number.MAX_SAFE_INTEGER)
   };
+  const startupDataSchema = object({ availableBytes: bytes, totalBytes: bytes.positive() }).refine(({ availableBytes, totalBytes }) => availableBytes <= totalBytes);
   const sampledResourceObservationSchema = object({
     ...stamp,
     status: literal("sampled"),
@@ -18139,6 +18140,8 @@ ${events}` : prompt;
     /** Absent on older computers. Task process identifiers do not cross the connection. */
     processes: processResourcesSchema.optional(),
     disk: diskResourcesSchema.optional(),
+    /** Startup Data volume space; unavailable on older computers or after a failed read. */
+    startupData: startupDataSchema.optional().catch(void 0),
     /** macOS system daemon only; absent elsewhere or when its reading is unavailable. */
     fseventsd: fseventsdReadingSchema.optional()
   });
