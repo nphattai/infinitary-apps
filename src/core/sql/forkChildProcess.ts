@@ -35,6 +35,8 @@ export function forkChildProcess(
         ...(options.serialization ? { serialization: options.serialization } : {}),
       });
       let stopped = false;
+      let exited = false;
+      let exitCode: number | null = null;
       const stop = (): void => {
         if (stopped) return;
         stopped = true;
@@ -42,9 +44,21 @@ export function forkChildProcess(
       };
       const exitListeners: ((code: number | null) => void)[] = [];
       const outputListeners: OutputListener[] = [];
-      child.once("exit", (code) => {
+      const finish = (code: number | null): void => {
+        if (exited) return;
+        exited = true;
         stopped = true;
-        for (const listener of exitListeners) listener(code);
+        exitCode = code;
+        for (const listener of [...exitListeners]) listener(code);
+      };
+      child.once("exit", (code) => {
+        finish(code);
+      });
+      child.once("error", () => {
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill("SIGKILL");
+        }
+        finish(null);
       });
       if (stdioMode === "pipe") {
         for (const [stream, readable] of [
@@ -72,6 +86,10 @@ export function forkChildProcess(
         },
         onMessage: (listener) => child.on("message", listener),
         onExit: (listener) => {
+          if (exited) {
+            queueMicrotask(() => listener(exitCode));
+            return;
+          }
           exitListeners.push(listener);
         },
         ...(stdioMode === "pipe"

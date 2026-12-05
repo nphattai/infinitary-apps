@@ -478,15 +478,6 @@ final class PanelPageView: WKWebView {
     }
 }
 
-extension UIView {
-    /// The view in this one's subtree that holds the keyboard's focus, if any.
-    func phoneFirstResponder() -> UIView? {
-        if isFirstResponder { return self }
-        for child in subviews { if let found = child.phoneFirstResponder() { return found } }
-        return nil
-    }
-}
-
 /// The panel's view in the column, the one view its host keeps.
 struct PanelWebView: UIViewRepresentable {
     let host: PanelWebHost

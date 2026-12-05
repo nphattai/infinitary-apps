@@ -54,8 +54,10 @@ export function createHeadlessProbes(options: HeadlessProbesOptions = {}): {
   let browserPromise: Promise<Browser> | undefined;
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
+  let stopPromise: Promise<void> | undefined;
   let active = 0;
   let queue: Promise<unknown> = Promise.resolve();
+  const cancelActive = new Set<() => void>();
 
   const clearIdle = (): void => {
     if (idleTimer) {
@@ -103,7 +105,11 @@ export function createHeadlessProbes(options: HeadlessProbesOptions = {}): {
   };
 
   const queued = <T>(probe: () => Promise<T>): Promise<T> => {
-    const run = queue.then(probe);
+    if (stopped) return Promise.reject(new Error("Headless probes stopped"));
+    const run = queue.then(() => {
+      if (stopped) return Promise.reject(new Error("Headless probes stopped"));
+      return probe();
+    });
     queue = run.catch(() => undefined);
     return run;
   };
@@ -123,8 +129,22 @@ export function createHeadlessProbes(options: HeadlessProbesOptions = {}): {
     active += 1;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let context: Awaited<ReturnType<Browser["newContext"]>> | undefined;
+    let settleAbort: ((value: Failed) => void) | undefined;
+    const aborted = new Promise<Failed>((resolve) => {
+      settleAbort = resolve;
+    });
+    const cancel = (): void => {
+      clearTimeout(timer);
+      timer = undefined;
+      settleAbort?.({ ok: false, reason: "Headless probes stopped" });
+    };
+    cancelActive.add(cancel);
     try {
       const browser = await ensureBrowser();
+      if (stopped) {
+        cancel();
+        return { answer: { ok: false, reason: "Headless probes stopped" }, said: [...said], urls };
+      }
       context = await browser.newContext({
         javaScriptEnabled: true,
         acceptDownloads: false,
@@ -178,6 +198,11 @@ export function createHeadlessProbes(options: HeadlessProbesOptions = {}): {
         said.push(msg.text());
       });
 
+      if (stopped) {
+        cancel();
+        return { answer: { ok: false, reason: "Headless probes stopped" }, said: [...said], urls };
+      }
+
       const deadline = new Promise<Failed>((resolve) => {
         timer = setTimeout(
           () =>
@@ -194,12 +219,13 @@ export function createHeadlessProbes(options: HeadlessProbesOptions = {}): {
         return (await page.evaluate(script(urls))) as T | Failed;
       })();
       run.catch(() => undefined);
-      const answer = await Promise.race([run, deadline]);
+      const answer = await Promise.race([run, deadline, aborted]);
       return { answer, said: [...said], urls };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       return { answer: { ok: false, reason }, said: [...said], urls };
     } finally {
+      cancelActive.delete(cancel);
       clearTimeout(timer);
       if (context) await context.close().catch(() => undefined);
       active -= 1;
@@ -218,7 +244,10 @@ export function createHeadlessProbes(options: HeadlessProbesOptions = {}): {
           sound ? "it played no sound" : "it showed no pictures",
         )
       ).answer;
-    });
+    }).catch((error: unknown) => ({
+      ok: false as const,
+      reason: error instanceof Error ? error.message : String(error),
+    }));
 
   const typefaceProbe: TypefaceProbe = (typefaces) =>
     queued(async () => {
@@ -234,15 +263,22 @@ export function createHeadlessProbes(options: HeadlessProbesOptions = {}): {
       return answer.loaded.map((result, index) =>
         result.ok ? result : { ok: false, reason: reasons.get(index) ?? result.reason },
       );
+    }).catch((error: unknown) => {
+      const reason = error instanceof Error ? error.message : String(error);
+      return typefaces.map(() => ({ ok: false as const, reason }));
     });
 
   return {
     mediaProbe,
     typefaceProbe,
-    stop: async () => {
+    stop: () => {
       stopped = true;
-      await queue.catch(() => undefined);
-      await closeBrowser();
+      stopPromise ??= (async () => {
+        for (const cancel of [...cancelActive]) cancel();
+        await closeBrowser();
+        await queue.catch(() => undefined);
+      })();
+      return stopPromise;
     },
   };
 }

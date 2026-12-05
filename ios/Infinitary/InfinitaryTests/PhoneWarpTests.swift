@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// INF-1755: the warp fidgets play on the phone as on the Mac (captain, INF-1750: "add all 3 actually"). Only the
 /// crew circling the first mate ride along, crew on another computer stay in their own group (the captain's answer:

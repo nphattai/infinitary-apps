@@ -4,7 +4,12 @@ import type { HostBrowserOpen } from "@core/host";
 import { startCore } from "@core/index";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { NO_CLIPBOARD } from "./headlessClipboard";
+import {
+  createIsolatedMacClipboardForTest,
+  createPageClipboardFromBinding,
+  decodeNativeBytes,
+  NO_CLIPBOARD,
+} from "./headlessClipboard";
 import { createHeadlessTaskBrowser } from "./taskBrowserSidecar";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../..");
@@ -250,4 +255,105 @@ describe("on-demand headless task browser sidecar lifecycle", () => {
     expect((openError as Error).message).toMatch(/stopped/i);
     expect(pidAlive(spawnedPid)).toBe(false);
   });
+});
+
+describe("headless page clipboard", () => {
+  it("keeps and restores text/binary entries via binding, skips secrets, and decodes native bytes as Buffer", () => {
+    let entries = new Map<string, Buffer>();
+    const clipboard = createPageClipboardFromBinding({
+      readText: () => entries.get("public.utf8-plain-text")?.toString("utf8") ?? "",
+      types: () => [...entries.keys()],
+      readData: (typeName) => entries.get(typeName) ?? null,
+      writeEntries: (next) => {
+        entries = new Map(next);
+      },
+      clear: () => {
+        entries.clear();
+      },
+    });
+
+    expect(clipboard.empty()).toBe(true);
+    expect(clipboard.keep()).toBeUndefined();
+
+    const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    entries.set("public.utf8-plain-text", Buffer.from("harbor-note", "utf8"));
+    entries.set("public.png", pngHeader);
+    expect(clipboard.empty()).toBe(false);
+    expect(clipboard.readText()).toBe("harbor-note");
+
+    const restore = clipboard.keep();
+    expect(restore).toBeTypeOf("function");
+    clipboard.clear();
+    expect(clipboard.empty()).toBe(true);
+    expect(clipboard.readText()).toBe("");
+    restore?.();
+    expect(clipboard.readText()).toBe("harbor-note");
+    expect(entries.get("public.png")?.equals(pngHeader)).toBe(true);
+
+    // Concealed/Transient pasteboard markers and non-kept custom UTIs must never be captured.
+    entries.set("org.nspasteboard.ConcealedType", Buffer.from("secret", "utf8"));
+    expect(clipboard.keep()).toBeUndefined();
+    entries.delete("org.nspasteboard.ConcealedType");
+    entries.set("com.example.custom-type", Buffer.from("custom", "utf8"));
+    expect(clipboard.keep()).toBeUndefined();
+
+    // decodeNativeBytes handles zero/negative length without invoking koffi.decode.
+    expect(decodeNativeBytes(null, 0)).toEqual(Buffer.alloc(0));
+    expect(decodeNativeBytes(null, -5)).toEqual(Buffer.alloc(0));
+  });
+
+  it.runIf(process.platform === "darwin")(
+    "round-trips text, binary, empty, and large buffers on an isolated NSPasteboard.pasteboardWithUniqueName()",
+    () => {
+      const isolated = createIsolatedMacClipboardForTest();
+      // In restricted sandboxes without pasteboard XPC access, pasteboardWithUniqueName returns null.
+      expect(isolated).not.toBeUndefined();
+      if (!isolated) return;
+      try {
+        const { clipboard, binding } = isolated;
+        clipboard.clear();
+        expect(clipboard.empty()).toBe(true);
+        expect(clipboard.readText()).toBe("");
+        expect(binding.types()).toEqual([]);
+        expect(clipboard.keep()).toBeUndefined();
+
+        const largePng = Buffer.alloc(1024 * 1024, 0x5a);
+        largePng[0] = 0x89;
+        largePng[1] = 0x50;
+        largePng[2] = 0x4e;
+        largePng[3] = 0x47;
+        binding.writeEntries([
+          ["public.utf8-plain-text", Buffer.from("isolated-mac-clipboard", "utf8")],
+          ["public.png", largePng],
+        ]);
+
+        expect(clipboard.empty()).toBe(false);
+        expect(clipboard.readText()).toBe("isolated-mac-clipboard");
+        expect(binding.types()).toContain("public.utf8-plain-text");
+        expect(binding.types()).toContain("public.png");
+
+        const readLarge = binding.readData("public.png");
+        expect(Buffer.isBuffer(readLarge)).toBe(true);
+        expect(readLarge?.length).toBe(largePng.length);
+        expect(readLarge?.equals(largePng)).toBe(true);
+
+        const restore = clipboard.keep();
+        expect(restore).toBeTypeOf("function");
+        clipboard.clear();
+        expect(clipboard.empty()).toBe(true);
+        restore?.();
+        expect(clipboard.readText()).toBe("isolated-mac-clipboard");
+        expect(binding.readData("public.png")?.equals(largePng)).toBe(true);
+
+        // Concealed pasteboard marker prevents keep() capture on real NSPasteboard.
+        binding.writeEntries([
+          ["public.utf8-plain-text", Buffer.from("secret-text", "utf8")],
+          ["org.nspasteboard.ConcealedType", Buffer.alloc(0)],
+        ]);
+        expect(clipboard.keep()).toBeUndefined();
+      } finally {
+        isolated.dispose();
+      }
+    },
+  );
 });

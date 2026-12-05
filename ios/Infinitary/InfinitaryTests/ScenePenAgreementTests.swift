@@ -3,6 +3,7 @@ import SwiftUI
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// INF-3851 piece 2, the captain's "Our own graphics-chip pen": the scene's render thread draws through the graphics
 /// chip's batch instead of Core Graphics, so the phone stops painting every pixel on the processor, and the picture

@@ -607,33 +607,3 @@ private struct MarkDot: Shape {
         return Path(ellipseIn: CGRect(x: rect.midX - dot, y: rect.midY - dot, width: dot * 2, height: dot * 2))
     }
 }
-
-/// A photo the captain adds to a message or a card's reply: scaled to at most 2,048 pixels and sent as a JPEG.
-struct PhonePhoto: Identifiable {
-    let id = UUID()
-    let data: Data
-    let image: UIImage
-    var wire: [String: String] { ["mimeType": "image/jpeg", "data": data.base64EncodedString(), "name": "Photo.jpg"] }
-
-    init(bytes: Data) throws {
-        guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
-              let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 2048,
-              ] as CFDictionary) else { throw PhoneError.refused(PhoneMessages.phoneComposerPhotoFailed()) }
-        try self.init(image: UIImage(cgImage: thumbnail))
-    }
-
-    init(image: UIImage) throws {
-        guard let data = image.jpegData(compressionQuality: 0.85), data.count <= 5 * 1024 * 1024,
-              ((data.count + 2) / 3) * 4 <= PhoneLimits.imageBase64 else {
-            throw PhoneError.refused(PhoneMessages.phoneComposerPhotoTooLarge())
-        }
-        // A whole set holds many photos at once, so a chip keeps a small copy rather than the full decoded picture.
-        let side = 132.0, scale = side / max(1, min(image.size.width, image.size.height))
-        let size = CGSize(width: image.size.width * min(1, scale), height: image.size.height * min(1, scale))
-        self.data = data
-        self.image = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
-    }
-}

@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { waitCap } from "../../../tests/helpers/budgets";
 import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -61,4 +62,84 @@ it("survives a reply after the peer closes IPC but before the parent sees it", a
     child.kill();
     await exit.promise;
   }
+});
+
+describe("forkChildProcess exit and error lifecycle", () => {
+  it("invokes late onExit listeners immediately with cached code when a fast child exits before registration", async () => {
+    const entry = join(scratchDir("infinitary-fork-fast-exit-"), "fast-exit.cjs");
+    writeFileSync(entry, "process.exit(42);\n");
+
+    const spawned = forkChildProcess(entry, { stdio: "ignore" }).spawn();
+    const pid = spawned.pid;
+    expect(pid).toBeGreaterThan(0);
+
+    // Wait until the OS process has actually terminated before registering onExit.
+    const deadline = Date.now() + waitCap(5_000);
+    while (Date.now() < deadline) {
+      let alive = true;
+      try {
+        process.kill(pid ?? 0, 0);
+      } catch {
+        alive = false;
+      }
+      if (!alive) break;
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    }
+    // Give Node's libuv exit watcher a moment to emit "exit" on the ChildProcess object.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const lateExit = deferred<number | null>();
+    spawned.onExit(lateExit.resolve);
+    const code = await Promise.race([
+      lateExit.promise,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("late onExit listener was dropped")), waitCap(2_000)),
+      ),
+    ]);
+    expect(code).toBe(42);
+  });
+
+  it("handles child 'error' events cleanly without crashing and notifies onExit with null", async () => {
+    vi.resetModules();
+    const fakeChild = new EventEmitter() as EventEmitter & {
+      pid: number;
+      connected: boolean;
+      send: ReturnType<typeof vi.fn>;
+      kill: ReturnType<typeof vi.fn>;
+    };
+    fakeChild.pid = 424242;
+    fakeChild.connected = false;
+    fakeChild.send = vi.fn();
+    fakeChild.kill = vi.fn();
+
+    vi.doMock("node:child_process", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("node:child_process")>();
+      return {
+        ...actual,
+        fork: () => fakeChild,
+      };
+    });
+
+    try {
+      const { forkChildProcess: mockedForkChildProcess } = await import("./forkChildProcess");
+      const spawned = mockedForkChildProcess("/nonexistent/worker.mjs", {
+        stdio: "ignore",
+      }).spawn();
+
+      const seenCodes: Array<number | null> = [];
+      spawned.onExit((code) => seenCodes.push(code));
+
+      // Must not throw an unhandled 'error' event.
+      fakeChild.emit("error", new Error("spawn ENOENT"));
+      expect(seenCodes).toEqual([null]);
+
+      // Subsequent late onExit registration must also receive cached null.
+      const late = deferred<number | null>();
+      spawned.onExit(late.resolve);
+      expect(await late.promise).toBeNull();
+    } finally {
+      vi.doUnmock("node:child_process");
+      vi.resetModules();
+    }
+  });
 });

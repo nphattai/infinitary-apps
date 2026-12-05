@@ -1,5 +1,6 @@
 import SwiftUI
 @testable import Infinitary
+import InfinitaryUI
 
 /// The tests photograph the production painters in a SwiftUI Canvas through the same pen the render thread uses.
 extension PhoneCrewPainter {

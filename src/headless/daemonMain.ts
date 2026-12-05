@@ -194,30 +194,34 @@ export async function startHeadlessDaemon(options: DaemonOptions = {}): Promise<
   let unfollow: (() => void) | undefined;
   let stopFarewells: (() => void) | undefined;
   let stopConnections: (() => Promise<void>) | undefined;
-  let stopped = false;
+  let computerNameReady: Promise<void> | undefined;
+  let cleanupPromise: Promise<void> | undefined;
 
-  const cleanup = async (): Promise<void> => {
-    if (stopped) return;
-    stopped = true;
-    const errors: unknown[] = [];
-    const runStep = async (step: () => unknown): Promise<void> => {
-      try {
-        await step();
-      } catch (error) {
-        errors.push(error);
-      }
-    };
-    await runStep(() => commandDoor?.close());
-    await runStep(() => connection?.close());
-    await runStep(() => unreach?.());
-    await runStep(() => unfollow?.());
-    await runStep(() => stopFarewells?.());
-    await runStep(() => stopConnections?.());
-    await runStep(() => core?.dispose());
-    await runStep(() => browserSidecar?.stop());
-    await runStep(() => probes?.stop());
-    await runStep(() => releaseLock());
-    if (errors.length > 0) throw errors[0];
+  const cleanup = (): Promise<void> => {
+    if (cleanupPromise) return cleanupPromise;
+    cleanupPromise = (async () => {
+      const errors: unknown[] = [];
+      const runStep = async (step: () => unknown): Promise<void> => {
+        try {
+          await step();
+        } catch (error) {
+          errors.push(error);
+        }
+      };
+      await runStep(() => commandDoor?.close());
+      await runStep(() => connection?.close());
+      await runStep(() => unreach?.());
+      await runStep(() => unfollow?.());
+      await runStep(() => stopFarewells?.());
+      await runStep(() => stopConnections?.());
+      await runStep(() => core?.dispose());
+      await runStep(() => browserSidecar?.stop());
+      await runStep(() => probes?.stop());
+      await runStep(() => releaseLock());
+      await runStep(() => computerNameReady);
+      if (errors.length > 0) throw errors[0];
+    })();
+    return cleanupPromise;
   };
 
   try {
@@ -283,7 +287,7 @@ export async function startHeadlessDaemon(options: DaemonOptions = {}): Promise<
     abortIfSignaled();
 
     let nameNow: string | undefined;
-    void ownComputerName({ packaged: false, env: process.env }).then(
+    computerNameReady = ownComputerName({ packaged: false, env: process.env }).then(
       (name) => {
         nameNow = name;
       },
@@ -312,7 +316,7 @@ export async function startHeadlessDaemon(options: DaemonOptions = {}): Promise<
     stopConnections = startedCore.services.sshConnections.start();
     stopFarewells = startedCore.services.resetFarewells.start();
 
-    await connection.settled();
+    await Promise.all([connection.settled(), computerNameReady]);
     abortIfSignaled();
     const localDoor = readLocalDoor(startedCore.paths.localDoorDir);
     if (!localDoor) {
@@ -345,11 +349,16 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
   const controller = new AbortController();
   let shuttingDown: Promise<void> | undefined;
   let signalReceived = false;
+  let keepSignalListeners = false;
 
-  const startPromise = startHeadlessDaemon({ ...options, signal: controller.signal });
+  const removeSignalListeners = (): void => {
+    process.off("SIGINT", onSignal);
+    process.off("SIGTERM", onSignal);
+  };
 
   const shutdown = (): Promise<void> => {
     signalReceived = true;
+    removeSignalListeners();
     controller.abort();
     shuttingDown ??= startPromise
       .then(
@@ -374,25 +383,32 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
   process.on("SIGINT", onSignal);
   process.on("SIGTERM", onSignal);
 
-  let daemon: RunningDaemon;
+  const startPromise = startHeadlessDaemon({ ...options, signal: controller.signal });
+
   try {
-    daemon = await startPromise;
-  } catch (error) {
-    if (signalReceived && shuttingDown) {
-      await shuttingDown;
+    let daemon: RunningDaemon;
+    try {
+      daemon = await startPromise;
+    } catch (error) {
+      if (signalReceived && shuttingDown) {
+        await shuttingDown;
+        return;
+      }
+      throw error;
+    }
+
+    if (signalReceived) {
+      await (shuttingDown ?? daemon.stop());
       return;
     }
-    process.off("SIGINT", onSignal);
-    process.off("SIGTERM", onSignal);
-    throw error;
-  }
 
-  if (signalReceived) {
-    await (shuttingDown ?? daemon.stop());
-    return;
+    process.stdout.write(`INFINITARY_HEADLESS_READY ${daemon.localDoor.address}\n`);
+    keepSignalListeners = true;
+  } finally {
+    if (!keepSignalListeners) {
+      removeSignalListeners();
+    }
   }
-
-  process.stdout.write(`INFINITARY_HEADLESS_READY ${daemon.localDoor.address}\n`);
 }
 
 const entryArg = process.argv[1] ? resolve(process.argv[1]) : "";

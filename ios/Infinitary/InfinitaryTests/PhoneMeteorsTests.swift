@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// The meteor fidgets play on the phone as on the Mac (the captain's ask: "a few variants of a meteor shower fidget
 /// animation to the pool of first mate fidget animations. it should look visually pleasing and inspire a sense of awe";

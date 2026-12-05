@@ -55,7 +55,9 @@ function wrapList(items: readonly string[], indent: string, perLine = 4): string
 }
 
 function wrapSwitchCases(items: readonly string[], indent: string, perLine = 6): string {
-  if (items.length === 0) return "";
+  if (items.length === 0) {
+    throw new Error("wrapSwitchCases requires at least one case");
+  }
   const rows: string[] = [];
   for (let i = 0; i < items.length; i += perLine) {
     const chunk = items.slice(i, i + perLine).join(", ");
@@ -64,6 +66,24 @@ function wrapSwitchCases(items: readonly string[], indent: string, perLine = 6):
     rows.push(`${prefix}${chunk}${suffix}`);
   }
   return rows.join("\n");
+}
+
+function renderSwitchMatch(
+  refs: readonly string[],
+  matchedReturn: string,
+  defaultReturn: string,
+): string {
+  if (refs.length === 0) {
+    return `        return ${defaultReturn}`;
+  }
+  return [
+    "        switch self {",
+    wrapSwitchCases(refs, "        "),
+    `            return ${matchedReturn}`,
+    "        default:",
+    `            return ${defaultReturn}`,
+    "        }",
+  ].join("\n");
 }
 
 const contract = JSON.parse(
@@ -178,21 +198,11 @@ public enum LocalDoorRequest: String, Sendable, CaseIterable {
 ${requestLines}
 
     public var reach: LocalDoorReach {
-        switch self {
-${wrapSwitchCases(homeCaseRefs, "        ")}
-            return .home
-        default:
-            return .views
-        }
+${renderSwitchMatch(homeCaseRefs, ".home", ".views")}
     }
 
     public var changes: Bool {
-        switch self {
-${wrapSwitchCases(nonWorkChangeRefs, "        ")}
-            return true
-        default:
-            return false
-        }
+${renderSwitchMatch(nonWorkChangeRefs, "true", "false")}
     }
 
     public static let homeRequests: Set<LocalDoorRequest> = [
@@ -204,12 +214,7 @@ public enum LocalDoorHomeRequest: String, Sendable, CaseIterable {
 ${homeLines}
 
     public var changes: Bool {
-        switch self {
-${wrapSwitchCases(homeChangeRefs, "        ")}
-            return true
-        default:
-            return false
-        }
+${renderSwitchMatch(homeChangeRefs, "true", "false")}
     }
 
     public var request: LocalDoorRequest {

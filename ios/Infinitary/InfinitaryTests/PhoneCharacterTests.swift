@@ -1,5 +1,6 @@
 import XCTest
 @testable import Infinitary
+import InfinitaryUI
 
 /// INF-589 item 18, approved by the captain: the phone's character greets when the app opens or joins,
 /// and nods when a reply is sent, with the Mac character's own rules (src/renderer/src/character/machine.ts).

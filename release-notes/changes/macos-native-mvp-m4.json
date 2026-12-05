@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "macos-native-mvp-m4",
+      "reason": "Internal Phase 1 native macOS SwiftUI/AppKit MVP shell, sidecar supervisor, 4D/3D crew orbit, Home conversation, Card Stack, WhisperKit voice STT, and smoke tests under macos/Infinitary/; local dev build not yet shipped to Infinitary users."
+    }
+  ]
+}

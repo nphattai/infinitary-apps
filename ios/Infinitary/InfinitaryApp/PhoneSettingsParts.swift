@@ -102,15 +102,6 @@ struct PhoneDot: View {
     }
 }
 
-struct PhoneSectionLabel: View {
-    let words: String
-    init(_ words: String) { self.words = words }
-    var body: some View {
-        Text(words).font(PhoneFont.micro).textCase(.uppercase).tracking(PhoneFont.labelTracking).foregroundStyle(PhoneTheme.secondary)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
 /// A quiet line under a page or a group: what it is, or where the rest is done.
 struct PhoneNoteLine: View {
     let words: String

@@ -39,8 +39,10 @@ import { browserNames } from "./findChrome";
 const MIN_CHROME_MAJOR = 135;
 /** How long Chrome has to start and answer before the built-in engine opens instead. */
 const START_MS = 20_000;
-/** How long Chrome has to close on its own before it is ended. */
-const STOP_MS = 5_000;
+/** How long Chrome has to answer `Browser.close` before `SIGTERM` is sent. */
+const STOP_GRACE_MS = 1_200;
+/** How long Chrome has after `SIGTERM` before `SIGKILL` is sent. */
+const KILL_GRACE_MS = 800;
 
 /** Why Chrome could not open a browser: the built-in engine opens it instead. */
 export class ChromeUnavailable extends Error {
@@ -232,6 +234,8 @@ type Running = {
   version: string;
   /** The proxy the kept profile's Chrome started with. */
   proxy?: string;
+  /** True once `stopChrome` has been initiated for this process. */
+  closing?: boolean;
   /** True once `ended()` has fired so in-flight `open()` calls abort cleanly. */
   stopped?: boolean;
   /** The kept profile's permissions and downloads, set once for its default context. */
@@ -329,9 +333,11 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       trackExit(child);
       if (child.exitCode === null && child.signalCode === null) {
         child.kill();
-        setTimeout(() => {
+        const killTimer = setTimeout(() => {
           if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-        }, STOP_MS).unref();
+        }, KILL_GRACE_MS);
+        killTimer.unref();
+        child.once("exit", () => clearTimeout(killTimer));
       }
       pipe.close();
     };
@@ -380,9 +386,20 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       if (major === undefined || major < MIN_CHROME_MAJOR) {
         trackExit(child);
         void pipe.send("Browser.close").catch(() => undefined);
-        setTimeout(() => {
-          if (child.exitCode === null && child.signalCode === null) child.kill();
-        }, STOP_MS).unref();
+        let killTimer: NodeJS.Timeout | undefined;
+        const termTimer = setTimeout(() => {
+          if (child.exitCode !== null || child.signalCode !== null) return;
+          child.kill();
+          killTimer = setTimeout(() => {
+            if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+          }, KILL_GRACE_MS);
+          killTimer.unref();
+        }, STOP_GRACE_MS);
+        termTimer.unref();
+        child.once("exit", () => {
+          clearTimeout(termTimer);
+          clearTimeout(killTimer);
+        });
         throw new ChromeUnavailable("too-old", `${product} is older than ${MIN_CHROME_MAJOR}`);
       }
       const state: Running = {
@@ -451,13 +468,26 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   };
 
   const stopChrome = (state: Running): void => {
+    if (state.closing) return;
+    state.closing = true;
     const child = state.child;
     if (child.exitCode !== null || child.signalCode !== null) return;
     trackExit(child);
     void state.pipe.send("Browser.close").catch(() => undefined);
-    setTimeout(() => {
-      if (child.exitCode === null && child.signalCode === null) child.kill();
-    }, STOP_MS).unref();
+    let killTimer: NodeJS.Timeout | undefined;
+    const termTimer = setTimeout(() => {
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      child.kill();
+      killTimer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      }, KILL_GRACE_MS);
+      killTimer.unref();
+    }, STOP_GRACE_MS);
+    termTimer.unref();
+    child.once("exit", () => {
+      clearTimeout(termTimer);
+      clearTimeout(killTimer);
+    });
   };
 
   /** A context ended: Chrome stops once none is open or opening. */

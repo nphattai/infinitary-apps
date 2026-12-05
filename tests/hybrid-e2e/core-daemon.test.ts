@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -20,6 +21,8 @@ import Database from "better-sqlite3";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { WebSocket } from "ws";
 import { buildHeadless, HEADLESS_ENTRIES, headlessEntryPaths } from "../../scripts/build-headless";
+import { createHeadlessProbes } from "../../src/headless/browser/headlessProbes";
+import { findHeadlessChromium } from "../../src/headless/browser/taskBrowserSidecar";
 import { scratchDir } from "../helpers/scratchDirs";
 import {
   createIsolatedDaemonPaths,
@@ -30,6 +33,7 @@ import {
   REPO_ROOT,
   reapAllDaemons,
   spawnHeadlessDaemon,
+  waitUntil,
 } from "./helpers/daemonHarness";
 import {
   connectLocalDoorClient,
@@ -45,6 +49,8 @@ import {
 vi.setConfig({ testTimeout: 30_000 });
 
 const activeClients = new Set<LocalDoorClient>();
+const activeProbes = new Set<ReturnType<typeof createHeadlessProbes>>();
+const chromiumExecutable = findHeadlessChromium();
 
 function trackClient(client: LocalDoorClient): LocalDoorClient {
   activeClients.add(client);
@@ -66,6 +72,8 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
+  await Promise.all([...activeProbes].map((probes) => probes.stop().catch(() => undefined)));
+  activeProbes.clear();
   await Promise.all([...activeClients].map((client) => client.close().catch(() => undefined)));
   activeClients.clear();
   await reapAllDaemons();
@@ -252,7 +260,9 @@ describe("F1: Headless Node 24+ Core Daemon", () => {
         encoding: "utf8",
       });
       expect(deadChild.status).toBe(0);
-      const deadPid = 999_999;
+      expect(deadChild.pid).toBeGreaterThan(0);
+      const deadPid = deadChild.pid ?? 0;
+      expect(() => process.kill(deadPid, 0)).toThrow();
       writeFileSync(paths.lockFile, `${deadPid}\n`, { mode: 0o600 });
 
       const daemon = await spawnHeadlessDaemon({
@@ -276,6 +286,88 @@ describe("F1: Headless Node 24+ Core Daemon", () => {
       expect(existsSync(paths.lockFile)).toBe(false);
       expect(existsSync(paths.localDoorDir)).toBe(false);
     });
+
+    it("cleans up running.lock and local-door when SIGTERM arrives after local-door/address appears before ready-file", async () => {
+      const paths = createIsolatedDaemonPaths("infinitary-f1-midboot-door-");
+      const daemon = await spawnHeadlessDaemon({
+        entrypoint: "built",
+        paths,
+        readyFileFlag: true,
+        waitFor: "none",
+      });
+      await waitUntil(
+        () => existsSync(join(paths.localDoorDir, "address")),
+        15_000,
+        "local-door/address created mid-boot",
+        5,
+      );
+      expect(existsSync(paths.localDoorDir)).toBe(true);
+      const exit = await daemon.stop("SIGTERM");
+      expect(exit.code).toBe(0);
+      expect(existsSync(paths.lockFile)).toBe(false);
+      expect(existsSync(paths.localDoorDir)).toBe(false);
+    });
+
+    it.skipIf(!chromiumExecutable)(
+      "cancels active headless probe deadlines and rejects queued probes immediately on stop() (S4)",
+      async () => {
+        const shimDir = scratchDir("infinitary-f1-probe-stop-");
+        const probeLog = join(shimDir, "probe-pids.log");
+        const shimPath = join(shimDir, "chrome-probe-shim.sh");
+        writeFileSync(
+          shimPath,
+          `#!/bin/sh\necho $$ >> "${probeLog}"\nexec "${chromiumExecutable}" "$@"\n`,
+          { mode: 0o700 },
+        );
+        chmodSync(shimPath, 0o700);
+
+        const probes = createHeadlessProbes({ executable: () => shimPath });
+        activeProbes.add(probes);
+
+        const activeFontProbe = probes.typefaceProbe([
+          { bytes: Buffer.from("incomplete-font-stream"), contentType: "font/woff2" },
+        ]);
+        const queuedMediaProbe = probes.mediaProbe({
+          bytes: Buffer.from("queued-video"),
+          contentType: "video/mp4",
+        });
+
+        await waitUntil(() => existsSync(probeLog), 10_000, "probe browser spawn", 10);
+        const pid = Number(readFileSync(probeLog, "utf8").trim().split("\n")[0] ?? "0");
+        expect(pid).toBeGreaterThan(0);
+
+        const startedStopAt = Date.now();
+        await probes.stop();
+        const stopElapsedMs = Date.now() - startedStopAt;
+        // Must cancel deadline timers immediately rather than waiting TYPEFACE_WINDOW_MS (7s) + MEDIA_PROBE_DEADLINE_MS (5s).
+        expect(stopElapsedMs).toBeLessThan(4_000);
+
+        const [fontResults, queuedResult] = await Promise.all([activeFontProbe, queuedMediaProbe]);
+        expect(fontResults).toHaveLength(1);
+        expect(fontResults[0]?.ok).toBe(false);
+        expect(queuedResult).toEqual({ ok: false, reason: "Headless probes stopped" });
+
+        await waitUntil(
+          () => {
+            try {
+              process.kill(pid, 0);
+              return false;
+            } catch {
+              return true;
+            }
+          },
+          5_000,
+          `probe pid ${pid} exit`,
+          25,
+        );
+
+        const afterStop = await probes.mediaProbe({
+          bytes: Buffer.from("post-stop"),
+          contentType: "video/mp4",
+        });
+        expect(afterStop).toEqual({ ok: false, reason: "Headless probes stopped" });
+      },
+    );
 
     it.runIf(process.platform !== "win32")(
       "refuses startup with exit 1 when an active Electron SingletonLock symlink points to a live PID",
@@ -694,9 +786,12 @@ app
       await daemon.stop("SIGTERM");
 
       const paths = createIsolatedDaemonPaths("infinitary-f4-strip-");
+      const rebuildRoot = scratchDir("infinitary-f4-rebuild-");
+      symlinkSync(join(REPO_ROOT, "node_modules"), join(rebuildRoot, "node_modules"), "dir");
+      const rebuildOut = join(rebuildRoot, "headless");
       const cli = spawnSync(
         process.execPath,
-        [DAEMON_SOURCE_ENTRY, "--rebuild", "--user-data-dir"],
+        [DAEMON_SOURCE_ENTRY, "--rebuild", "--headless-dir", rebuildOut, "--user-data-dir"],
         {
           cwd: REPO_ROOT,
           env: hermeticDaemonEnv(paths),
@@ -705,6 +800,7 @@ app
       );
       expect(cli.status).toBe(1);
       expect(cli.stderr.trim()).toBe("--user-data-dir requires a value");
+      expect(existsSync(join(rebuildOut, "daemonMain.mjs"))).toBe(true);
     });
 
     it("externalizes native/runtime packages in out/headless/ without bundling .node binaries", () => {

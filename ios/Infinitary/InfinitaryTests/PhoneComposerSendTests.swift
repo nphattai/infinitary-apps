@@ -1,3 +1,4 @@
+import InfinitaryUI
 import Observation
 import SwiftUI
 import XCTest

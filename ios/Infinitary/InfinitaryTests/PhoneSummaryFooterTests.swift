@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Infinitary
 @testable import InfinitaryKit
+import InfinitaryUI
 
 /// The crew summary's footer is one row that never wraps (INF-2528). A branch name longer than the row made the whole
 /// summary wider than its sheet or its long press's preview, which then cut off both of its sides. The model's name now

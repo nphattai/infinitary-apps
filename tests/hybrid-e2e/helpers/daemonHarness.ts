@@ -54,6 +54,8 @@ export type SpawnDaemonOptions = {
   omitDefaultUserDataFlag?: boolean;
   isolatedFlag?: boolean;
   readyFileFlag?: boolean;
+  /** Override `INFINITARY_TASK_BROWSER_HOSTS` (`null` unsets it so real DNS/loopback applies). */
+  taskBrowserHosts?: Record<string, string[]> | null;
   env?: Record<string, string | undefined>;
   waitFor?: "stdout" | "key" | "ready-file" | "lock" | "none";
   timeoutMs?: number;
@@ -212,9 +214,16 @@ export async function spawnHeadlessDaemon(
     cliArgs.push(...options.args);
   }
 
+  const envOverrides: Record<string, string | undefined> = { ...options.env };
+  if (options.taskBrowserHosts === null) {
+    envOverrides.INFINITARY_TASK_BROWSER_HOSTS = undefined;
+  } else if (options.taskBrowserHosts !== undefined) {
+    envOverrides.INFINITARY_TASK_BROWSER_HOSTS = JSON.stringify(options.taskBrowserHosts);
+  }
+
   const child: ChildProcess = spawn(process.execPath, [entryPath, ...cliArgs], {
     cwd: REPO_ROOT,
-    env: hermeticDaemonEnv(paths, options.env),
+    env: hermeticDaemonEnv(paths, envOverrides),
     stdio: ["ignore", "pipe", "pipe"],
   });
 

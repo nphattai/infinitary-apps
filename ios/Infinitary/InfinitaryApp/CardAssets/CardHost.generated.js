@@ -158317,6 +158317,7 @@ a:hover {
     border-radius: var(--radius-pill); background: var(--accent); pointer-events: none;
   }
 `;
+  const INSET_SPACER = '<div data-inf-inset="" aria-hidden="true"></div>';
   const CARD_INSET_STYLE = `
   [data-inf-inset] {
     float: right; clear: right; margin: 0;
@@ -168560,6 +168561,8 @@ svg { ${pinned} }
   let selectionAsked = false;
   const reveals = /* @__PURE__ */ new Map();
   const questionings = /* @__PURE__ */ new Map();
+  const findReads = /* @__PURE__ */ new Map();
+  const findMarks = /* @__PURE__ */ new Map();
   const questioned = (message) => message.end === true ? "end" : message.top === void 0 || message.height === void 0 ? "none" : { top: message.top, height: message.height };
   const pressed = () => document.hasFocus() && navigator.userActivation.isActive;
   let next = 0;
@@ -168585,10 +168588,11 @@ svg { ${pinned} }
       void native({ type: "ready" }).catch(() => {
       });
       send({ type: "form", fill: cardAnswersSchema.parse(input.fill ?? []), readOnly: input.readOnly, ...isPlayableBody(input.body) ? { preview: true } : {} });
-      send({ type: "keys", pictures: true, escape: false, expand: true, addresses: true, ...input.readOnly || input.expanded ? {} : { sound: true } });
+      send({ type: "keys", pictures: true, escape: Boolean(input.desktop || input.escape), expand: true, addresses: true, ...input.readOnly || input.expanded ? {} : { sound: true } });
       send({ type: "width", width: input.width });
       send({ type: "text-scale", scale });
       if (linked.length > 0) send({ type: "tasks", keys: linked });
+      if (input.inset && !input.expanded) send({ type: "inset", width: input.inset.width, height: input.inset.height });
       send({ type: "initialize", document: documentID, latePictures: true });
       return;
     }
@@ -168710,7 +168714,13 @@ svg { ${pinned} }
         });
         break;
       case "entry":
-        void native({ type: "mac-only" }).catch(() => {
+        if (input.desktop) void native({ type: "entry", id: message.id }).catch(() => {
+        });
+        else void native({ type: "mac-only" }).catch(() => {
+        });
+        break;
+      case "escape":
+        if (input.desktop || input.escape) void native({ type: "escape" }).catch(() => {
         });
         break;
       case "annotate": {
@@ -168747,7 +168757,25 @@ svg { ${pinned} }
         const done = reveals.get(message.seq);
         if (!done) break;
         reveals.delete(message.seq);
-        done(message.top === void 0 || message.height === void 0 ? "missing" : { top: message.top, height: message.height });
+        done(message.top === void 0 || message.height === void 0 ? "missing" : {
+          top: message.top,
+          height: message.height,
+          ...message.index !== void 0 && message.pictures ? { index: message.index, pictures: message.pictures } : {}
+        });
+        break;
+      }
+      case "find-text": {
+        const done = findReads.get(message.seq);
+        if (!done) break;
+        findReads.delete(message.seq);
+        done({ seq: message.seq, text: message.text });
+        break;
+      }
+      case "found": {
+        const done = findMarks.get(message.mark);
+        if (!done) break;
+        findMarks.delete(message.mark);
+        done(message.top === void 0 || message.height === void 0 ? null : { top: message.top, height: message.height });
         break;
       }
     }
@@ -168763,18 +168791,24 @@ svg { ${pinned} }
       subscriptions.drop();
       declaration = declared(value);
       const split = value.card && takesTaskFacts(value.card) ? splitSettleFacts(value.body) : void 0;
-      const marks = (value.marks ?? []).map((mark) => split && mark > split.at ? mark - split.facts.length : mark);
+      const hasInset = Boolean(value.inset && !value.expanded);
+      const inset = hasInset ? INSET_SPACER : "";
+      const marks = (value.marks ?? []).map((mark) => {
+        const adjusted = split && mark > split.at ? mark - split.facts.length : mark;
+        return adjusted + inset.length;
+      });
       linked = value.keys?.length ? taskKeysIn(value.body).filter((key) => value.keys.includes(key)) : [];
       void native({ type: "mounted", facts: split?.facts ?? null, preview: isPlayableBody(value.body) }).catch(() => {
       });
       const shown = split?.body ?? value.body;
+      const shownHtml = cardBodyHtml(shown);
       const cover = value.expanded ? expandedStamp(value.expanded.index, value.expanded.state) : "";
-      const drawn = `${cover}${cardBodyHtml(shown)}<i hidden data-inf-revision-offer="${OFFER}"></i>`;
-      const toRendered = (start) => split && start > split.at ? start - split.facts.length : start;
+      const drawn = `${cover}${inset}${shownHtml}<i hidden data-inf-revision-offer="${OFFER}"></i>`;
+      const toRendered = (start) => (split && start > split.at ? start - split.facts.length : start) + inset.length;
       notes = { parts: cardNavigationParts(drawn), source: cardBodyHtml(value.body), toRendered, queued: [] };
       pointing = false;
       selectionAsked = false;
-      const body = cardBodyMarkup(drawn, cardBodyHtml(shown) === shown && !cover ? marks : []).html;
+      const body = cardBodyMarkup(drawn, shownHtml === shown && !cover ? marks : []).html;
       const parsed = new DOMParser().parseFromString(body, "text/html");
       const scripts = Array.from(parsed.querySelectorAll("script:not([src])"), (script) => script.textContent ?? "");
       const hashes = await native({ type: "hash", scripts });
@@ -168788,8 +168822,17 @@ svg { ${pinned} }
       frame.title = "Card body";
       frame.setAttribute("sandbox", FRAME_SANDBOX);
       frame.style.cssText = value.expanded ? "display:block;width:100%;height:100%;border:0" : "display:block;width:100%;height:48px;border:0";
-      if (value.expanded) window.document.documentElement.style.height = window.document.body.style.height = "100%";
-      else frame.setAttribute("scrolling", "no");
+      if (value.expanded) {
+        window.document.documentElement.style.height = window.document.body.style.height = "100%";
+      } else {
+        frame.setAttribute("scrolling", "no");
+        if (value.nonScrolling !== false) {
+          window.document.documentElement.style.overflow = "hidden";
+          window.document.body.style.overflow = "hidden";
+          window.document.documentElement.style.overscrollBehavior = "none";
+          frame.style.overflow = "hidden";
+        }
+      }
       frame.srcdoc = document2;
       window.document.body.replaceChildren(frame);
     },
@@ -168918,8 +168961,49 @@ svg { ${pinned} }
           clearTimeout(timer);
           resolve(revealed);
         });
-        send({ type: "reveal", document: documentID, seq, offerId: OFFER, start: target.start, ...target.span ? { span: target.span } : {} });
+        send({
+          type: "reveal",
+          document: documentID,
+          seq,
+          offerId: OFFER,
+          start: target.start,
+          ...target.span ? { span: target.span } : {},
+          ...note.data.place ? { picture: note.data.place.picture ?? 0 } : {}
+        });
       });
+    },
+    findRead() {
+      if (!documentID) return Promise.resolve({ seq: 0, text: "" });
+      const seq = ++next;
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          findReads.delete(seq);
+          resolve({ seq: 0, text: "" });
+        }, 3e3);
+        findReads.set(seq, (result) => {
+          clearTimeout(timer);
+          resolve(result);
+        });
+        send({ type: "find-read", document: documentID, seq });
+      });
+    },
+    findMark(seq, spans, current) {
+      if (!documentID) return Promise.resolve(null);
+      const mark = ++next;
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          findMarks.delete(mark);
+          resolve(null);
+        }, 3e3);
+        findMarks.set(mark, (box) => {
+          clearTimeout(timer);
+          resolve(box);
+        });
+        send({ type: "find-mark", document: documentID, seq, mark, spans, current });
+      });
+    },
+    inset(width, height) {
+      if (documentID && !input.expanded) send({ type: "inset", width, height });
     }
   };
 })();

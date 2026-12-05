@@ -62,10 +62,6 @@ import SwiftUI
     }
 }
 
-@MainActor func dismissPhoneKeyboard() {
-    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-}
-
 struct PhoneView: View {
     @Bindable var model: PhoneModel
     @State private var scanning = false
@@ -226,6 +222,7 @@ struct PhoneView: View {
             }
 
         }
+        .environment(\.phoneOneRowBarApply, PhoneOneRowBarApplier { AnyView($0.phoneOneRowBar()) })
     }
 
     /// Opens the way in picked under Add another computer, once Settings has gone.

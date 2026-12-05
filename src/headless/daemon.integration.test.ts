@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, statSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { readLocalDoor } from "@core/connection/localDoor";
 import { DiskVolumeReader } from "@core/placed/diskVolumes";
@@ -10,6 +10,7 @@ import {
   headlessEntryPaths,
 } from "../../scripts/build-headless";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
+import { type RunningDaemon, runCli, startHeadlessDaemon } from "./daemonMain";
 import { createHeadlessDiskDiscovery } from "./headlessHost";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -20,6 +21,9 @@ const OUT_DIR = join(REPO_ROOT, "out/headless");
 let daemonMainPath = "";
 let diskVolumeProcessPath = "";
 let child: ReturnType<typeof spawn> | undefined;
+let runningDaemon: RunningDaemon | undefined;
+let savedPiOffline: string | undefined;
+let hasSavedPiOffline = false;
 
 beforeAll(async () => {
   if (!headlessBuildReady(OUT_DIR)) {
@@ -34,6 +38,19 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
+  if (runningDaemon) {
+    await runningDaemon.stop().catch(() => undefined);
+    runningDaemon = undefined;
+  }
+  if (hasSavedPiOffline) {
+    if (savedPiOffline === undefined) {
+      delete process.env.PI_OFFLINE;
+    } else {
+      process.env.PI_OFFLINE = savedPiOffline;
+    }
+    hasSavedPiOffline = false;
+    savedPiOffline = undefined;
+  }
   if (child && child.exitCode === null && child.signalCode === null) {
     child.kill("SIGKILL");
     await new Promise<void>((resolveExit) => child?.once("exit", () => resolveExit()));
@@ -135,28 +152,63 @@ describe("headless Node 24+ core daemon", () => {
     symlinkSync(loopB, loopA);
     symlinkSync(loopA, loopB);
 
-    const discover = createHeadlessDiskDiscovery(diskVolumeProcessPath);
-    const existingReading = await discover(root);
-    expect(existingReading).toBeTruthy();
-    expect(typeof existingReading?.device).toBe("bigint");
-    expect(await discover(missing)).toBeNull();
-    expect(await discover(loopA)).toBeUndefined();
+    const rawDiscover = createHeadlessDiskDiscovery(diskVolumeProcessPath);
+    const inFlight = new Set<Promise<unknown>>();
+    const discover: typeof rawDiscover = (targetPath) => {
+      const pending = rawDiscover(targetPath).finally(() => {
+        inFlight.delete(pending);
+      });
+      inFlight.add(pending);
+      return pending;
+    };
+    const readSettled = async (
+      reader: DiskVolumeReader,
+      entries: Parameters<DiskVolumeReader["read"]>[0],
+      ready: (result: Awaited<ReturnType<DiskVolumeReader["read"]>>) => boolean,
+    ) => {
+      // Cold Node forks can exceed DiskVolumeReader's 150ms per-tick budget under parallel test load;
+      // settle in-flight probes and re-read just like periodic DiskWatch ticks do in production.
+      let result = await reader.read(entries);
+      for (let attempt = 1; !ready(result) && attempt < 5; attempt += 1) {
+        await Promise.allSettled([...inFlight]);
+        result = await reader.read(entries);
+      }
+      return result;
+    };
 
-    const reader = new DiskVolumeReader(discover);
-    const cleanRead = await reader.read([
-      { path: root, location: { kind: "app-data" } },
-      { path: missing, location: { kind: "work-area" } },
-    ]);
-    expect(cleanRead.incomplete).toBe(false);
-    expect(cleanRead.volumes).toHaveLength(1);
-    expect(typeof cleanRead.volumes[0]?.device).toBe("bigint");
+    try {
+      const existingReading = await discover(root);
+      expect(existingReading).toBeTruthy();
+      expect(typeof existingReading?.device).toBe("bigint");
+      expect(await discover(missing)).toBeNull();
+      expect(await discover(loopA)).toBeUndefined();
 
-    const transientRead = await reader.read([
-      { path: root, location: { kind: "app-data" } },
-      { path: loopA, location: { kind: "work-area" } },
-    ]);
-    expect(transientRead.incomplete).toBe(true);
-    expect(transientRead.volumes).toHaveLength(1);
+      const reader = new DiskVolumeReader(discover);
+      const cleanRead = await readSettled(
+        reader,
+        [
+          { path: root, location: { kind: "app-data" } },
+          { path: missing, location: { kind: "work-area" } },
+        ],
+        (result) => !result.incomplete,
+      );
+      expect(cleanRead.incomplete).toBe(false);
+      expect(cleanRead.volumes).toHaveLength(1);
+      expect(typeof cleanRead.volumes[0]?.device).toBe("bigint");
+
+      const transientRead = await readSettled(
+        reader,
+        [
+          { path: root, location: { kind: "app-data" } },
+          { path: loopA, location: { kind: "work-area" } },
+        ],
+        (result) => result.volumes.length > 0,
+      );
+      expect(transientRead.incomplete).toBe(true);
+      expect(transientRead.volumes).toHaveLength(1);
+    } finally {
+      await Promise.allSettled([...inFlight]);
+    }
   });
 
   it("cleans up running.lock on mid-boot SIGTERM and exits cleanly without stack trace on lock contention", async () => {
@@ -218,4 +270,70 @@ describe("headless Node 24+ core daemon", () => {
     expect(cliRun.code).toBe(1);
     expect(cliRun.stderr.trim()).toBe("--user-data-dir requires a value");
   });
+
+  it("makes concurrent daemon.stop() calls single-flight so all callers await full teardown", async () => {
+    const root = scratchDir("infinitary-headless-concurrent-stop-");
+    const userDataDir = join(root, "user-data");
+    const tempDir = join(root, "tmp");
+    mkdirSync(userDataDir, { recursive: true, mode: 0o700 });
+    mkdirSync(tempDir, { recursive: true, mode: 0o700 });
+
+    hasSavedPiOffline = true;
+    savedPiOffline = process.env.PI_OFFLINE;
+    process.env.PI_OFFLINE = "1";
+
+    const daemon = await startHeadlessDaemon({
+      userDataDir,
+      appDir: REPO_ROOT,
+      headlessDir: OUT_DIR,
+      resourcesDir: join(REPO_ROOT, "resources"),
+      temporaryDir: tempDir,
+      isolated: true,
+      disableBrowser: true,
+    });
+    runningDaemon = daemon;
+
+    const lockFile = join(userDataDir, "running.lock");
+    const doorDir = join(userDataDir, "local-door");
+    expect(existsSync(lockFile)).toBe(true);
+    expect(existsSync(doorDir)).toBe(true);
+
+    let firstCleaned = false;
+    let secondCleaned = false;
+    const stopA = daemon.stop().then(() => {
+      firstCleaned = !existsSync(lockFile) && !existsSync(doorDir);
+    });
+    const stopB = daemon.stop().then(() => {
+      secondCleaned = !existsSync(lockFile) && !existsSync(doorDir);
+    });
+    await Promise.all([stopA, stopB]);
+    runningDaemon = undefined;
+
+    expect(firstCleaned).toBe(true);
+    expect(secondCleaned).toBe(true);
+  });
+
+  it.runIf(process.platform !== "win32")(
+    "removes SIGINT and SIGTERM listeners when runCli rejects across repeated in-process calls",
+    async () => {
+      const beforeSigint = process.listenerCount("SIGINT");
+      const beforeSigterm = process.listenerCount("SIGTERM");
+
+      await expect(runCli(["--user-data-dir"])).rejects.toThrow(/requires a value/i);
+
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const root = scratchDir(`infinitary-runcli-cleanup-${attempt}-`);
+        const userDataDir = join(root, "user-data");
+        mkdirSync(userDataDir, { recursive: true, mode: 0o700 });
+        // Symlink a live SingletonLock PID so startHeadlessDaemon rejects cleanly without starting Core.
+        symlinkSync(`localhost-${process.pid}`, join(userDataDir, "SingletonLock"));
+        await expect(runCli(["--user-data-dir", userDataDir, "--isolated"])).rejects.toThrow(
+          /already works from this folder/i,
+        );
+      }
+
+      expect(process.listenerCount("SIGINT")).toBe(beforeSigint);
+      expect(process.listenerCount("SIGTERM")).toBe(beforeSigterm);
+    },
+  );
 });

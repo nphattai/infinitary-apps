@@ -1,6 +1,7 @@
 import XCTest
 @testable import Infinitary
 import InfinitaryKit
+import InfinitaryUI
 
 /// Grouping the crew animation by project (docs/crew-orbits.md, "Grouping by project"): the phone seats each crewmate
 /// in the group the desktop's own rule picks (src/renderer/src/character/crew/crewGroups.ts), read for rosters across

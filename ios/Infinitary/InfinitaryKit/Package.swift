@@ -33,7 +33,7 @@ let package = Package(
             .product(name: "NIOCore", package: "swift-nio"),
             .product(name: "NIOPosix", package: "swift-nio"),
         ], resources: [.process("Resources")]),
-        .target(name: "InfinitaryUI", dependencies: ["InfinitaryKit"]),
+        .target(name: "InfinitaryUI", dependencies: ["InfinitaryKit"], resources: [.process("Resources")]),
         // The Mac-side checks' phone identity, kept in memory, shared by the two test targets below.
         .target(name: "PhoneTestIdentity", dependencies: ["InfinitaryKit"], path: "Tests/PhoneTestIdentity"),
         .testTarget(name: "InfinitaryKitTests", dependencies: ["InfinitaryKit", "InfinitaryUI", "PhoneTestIdentity", .product(name: "NIOSSH", package: "swift-nio-ssh"), .product(name: "NIOCore", package: "swift-nio"), .product(name: "NIOPosix", package: "swift-nio")], resources: [.copy("Fixtures")]),
